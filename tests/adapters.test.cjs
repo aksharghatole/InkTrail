@@ -111,3 +111,23 @@ test("localized labels alone do not establish reading context",()=>{
  assert.equal(detect({url:"https://example.org/news/episodio-5",title:"News Episodio 5"}),null);
  assert.equal(detect({url:"https://example.org/manga/blue-moon/episodio-list",title:"Blue Moon Manga"}),null);
 });
+
+test("chapter-first titles recover the series name without site branding",()=>{
+ const url="https://example.org/manga/blue-moon/chapter-12.5";
+ for(const title of ["Chapter 12.5: Blue Moon | Reader","Chapter 12.5 - Blue Moon - Example Reader","Chapter 12.5 — Blue Moon","Capítulo 12,5: Blue Moon"]){
+  assert.equal(detect({url,title})?.title,"Blue Moon",title);
+  assert.equal(detect({url,title})?.chapter,"12.5",title);
+ }
+});
+test("chapter-first detection works on opaque MangaDex routes",()=>{
+ const url="https://mangadex.org/chapter/12345678-1234-1234-1234-123456789abc";
+ assert.equal(detect({url,title:"Chapter 8: Blue Moon | MangaDex"})?.title,"Blue Moon");
+ assert.equal(detect({url,title:"Chapter 8 | MangaDex"}),null);
+ assert.equal(detect({url,title:"Chapter 8 Blue Moon"}),null);
+ assert.equal(detect({url,title:"Chapter 8: A New Beginning",headings:["Blue Moon"]})?.title,"Blue Moon");
+});
+test("chapter-first detection preserves conflict checks and rejects non-readers",()=>{
+ assert.equal(detect({url:"https://example.org/manga/blue-moon/chapter-12",title:"Chapter 13: Blue Moon"}),null);
+ assert.equal(detect({url:"https://example.org/books/chapter-12",title:"Chapter 12: Physics"}),null);
+ assert.equal(detect({url:"https://www.webtoons.com/en/fantasy/blue-moon/ep-17/viewer?title_no=42&episode_no=18",title:"Episode 17: A New Beginning"})?.title,"blue moon");
+});

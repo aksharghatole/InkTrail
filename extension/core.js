@@ -60,6 +60,17 @@ function detect(input){
   if(prefix&&!generic(prefix)){name=prefix;break;}
  }
  if(!name)name=headings.find(s=>s&&!re.test(s)&&!generic(s))||"";
+ // Prefer an independent series heading or adapter name over a title suffix.
+ if(!name){
+  for(const {s,m} of matches){
+   if(number(m[1])!==number(chapter)||m.index!==0)continue;
+   const suffix=s.slice(m[0].length).match(/^\s*(?:[:|–—]|\s-\s)\s*(.+)$/u);
+   if(!suffix)continue;
+   const candidate=clean(suffix[1].split(/\s*\|\s*|\s+[–—]\s+|\s+-\s+/u)[0]);
+   if(!candidate||generic(candidate)||re.test(candidate)||/^(?:reader|online|read online|next chapter|previous chapter|page \d+|mangadex|webtoon)$/i.test(candidate))continue;
+   if(candidate.length<=180&&/[\p{L}]/u.test(candidate)){name=candidate;break;}
+  }
+ }
  if(!name&&p&&kind==="generic"){
   const before=path.slice(0,p.index).split("/").filter(Boolean).pop()||"";
   if(!generic(before)&&!/^(?:reader|series|title|read)$|^[\da-f-]{20,}$/i.test(before))name=slugName(before);

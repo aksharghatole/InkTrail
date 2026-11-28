@@ -18,3 +18,10 @@ test("history recognizes the same localized routes as live detection",()=>{
  assert.equal(candidates.length,5);
  assert.equal(importHistory({},candidates).added,5);
 });
+
+test("history imports chapter-first titles under the same series identity",()=>{
+ const candidates=historyCandidates([row(1,{title:"Chapter 1: Moon | Reader"}),row(2)],origin);
+ assert.equal(candidates.length,2);
+ assert.ok(candidates.every(c=>c.title==="Moon"));
+ assert.equal(Object.keys(importHistory({},candidates).library).length,1);
+});
