@@ -29,7 +29,8 @@ function detect(input){
  const kind=readerKind(u);
  const clean=s=>String(s||"").normalize("NFKC").replace(/\s+/g," ").trim();
  const headings=(input.headings||[]).slice(0,8).map(clean),title=clean(input.title);
- const re=/(?:(?<![\p{Script=Latin}\d_])(?:chapter|chapitre|cap[ií]tulo|capitolo|kapitel|chap|ch|[eé]pisode|epis[oó]dio|ep)[\s._:#-]*|第\s*)(\d+(?:[.,]\d+)?)(?:\s*[話话章回])?(?![\d.,])/iu;
+ // East Asian labels require a chapter/episode suffix so 第3巻 is not chapter 3.
+ const re=/(?:(?<![\p{Script=Latin}\d_])(?:chapter|chapitre|cap[ií]tulo|capitolo|kapitel|chap|ch|[eé]pisode|epis[oó]dio|ep)[\s._:#-]*|第\s*(?=\d+(?:[.,]\d+)?\s*[話话章回])|제\s*(?=\d+(?:[.,]\d+)?\s*[화회])|(?<![\d.,])(?=\d+(?:[.,]\d+)?\s*[話话章回화회]))(\d+(?:[.,]\d+)?)(?:\s*[話话章回화회])?(?![\d.,])/iu;
  const p=chapterPathMatch(path);
  const matches=[...headings,title].map(s=>({s,m:s.match(re)})).filter(x=>x.m);
  const number=s=>Number(String(s).replace(",","."));

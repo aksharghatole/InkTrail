@@ -25,3 +25,10 @@ test("history imports chapter-first titles under the same series identity",()=>{
  assert.ok(candidates.every(c=>c.title==="Moon"));
  assert.equal(Object.keys(importHistory({},candidates).library).length,1);
 });
+
+test("history uses Korean and Chinese chapter labels consistently",()=>{
+ const candidates=historyCandidates([row(12,{title:"푸른 달 제12화"}),row(13,{title:"푸른 달 13화"}),row(14,{title:"푸른 달 15화"})],origin);
+ assert.equal(candidates.length,2);
+ assert.ok(candidates.every(c=>c.title==="푸른 달"));
+ assert.equal(Object.keys(importHistory({},candidates).library).length,1);
+});
