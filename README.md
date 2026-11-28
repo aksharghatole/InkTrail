@@ -33,7 +33,7 @@ In Manage library, choose another source under a series and click Link stories. 
 
 ## Resume and active reading time
 
-InkTrail stores the latest vertical page position separately from furthest chapter progress. Reopening an unfinished chapter near its top shows an optional Resume prompt for 30 seconds. Resume uses saved pixels when the layout is similar and proportional position otherwise. Lazy-loaded pages, nested scroll containers and paginated layouts may restore imperfectly. Completed chapters do not prompt automatically. Active time is estimated from focused visible intervals, pauses after two minutes without interaction, and excludes large timing gaps. It is saved periodically, so a quick close or navigation may lose the last few seconds. Backup merges keep the larger time estimate instead of double-counting overlapping exports.
+InkTrail stores the latest vertical page position separately from furthest chapter progress. Reopening an unfinished chapter near its top shows an optional Resume prompt for up to 30 seconds. Scrolling outside the prompt dismisses it and continues tracking; if it expires, tracking resumes from the current position without requiring another click. Resume uses saved pixels when the layout is similar and proportional position otherwise. Lazy-loaded pages, nested scroll containers and paginated layouts may restore imperfectly. Completed chapters do not prompt automatically. Active time is estimated from focused visible intervals, pauses after two minutes without interaction, and excludes large timing gaps. It is saved periodically, so a quick close or navigation may lose the last few seconds. Backup merges keep the larger time estimate instead of double-counting overlapping exports.
 
 ## Release tracking (optional)
 
