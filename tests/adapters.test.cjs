@@ -131,3 +131,32 @@ test("chapter-first detection preserves conflict checks and rejects non-readers"
  assert.equal(detect({url:"https://example.org/books/chapter-12",title:"Chapter 12: Physics"}),null);
  assert.equal(detect({url:"https://www.webtoons.com/en/fantasy/blue-moon/ep-17/viewer?title_no=42&episode_no=18",title:"Episode 17: A New Beginning"})?.title,"blue moon");
 });
+
+test("East Asian chapter labels support Korean and unprefixed CJK numbers",()=>{
+ const url="https://manga.example.org/read/opaque";
+ for(const [title,name,chapter] of [
+  ["푸른 달 제 １２화","푸른 달","12"],
+  ["푸른 달 12.5회","푸른 달","12.5"],
+  ["青い月 １２話","青い月","12"],
+  ["青月第12章","青月","12"],
+  ["青月 12.5话","青月","12.5"],
+  ["青月 第12回","青月","12"]
+ ]){
+  const r=detect({url,title,readerImages:10});
+  assert.equal(r?.title,name,title);
+  assert.equal(r?.chapter,chapter,title);
+ }
+});
+test("volume-only labels are not chapter evidence",()=>{
+ const url="https://manga.example.org/read/opaque";
+ for(const title of ["青い月 第12巻","青月 第12卷","青月 第12","푸른 달 제12권","푸른 달 12권"]){
+  assert.equal(detect({url,title,readerImages:10}),null,title);
+ }
+});
+test("CJK chapter-first titles and conflicting URL numbers",()=>{
+ const url="https://example.org/manga/blue-moon/chapter-12";
+ assert.equal(detect({url,title:"제12화: 푸른 달 | Reader"})?.title,"푸른 달");
+ assert.equal(detect({url,title:"第12話：青い月"})?.title,"青い月");
+ assert.equal(detect({url,title:"푸른 달 13화"}),null);
+ assert.equal(detect({url:"https://example.org/books/opaque",title:"青月 第12章"}),null);
+});
