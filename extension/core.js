@@ -309,13 +309,23 @@ function saveManual(library,input,now){
  if(input.completed===true){c.completed=true;c.manualCompletion=true;}
  return {...library,[key]:next};
 }
+// Generic pagination is recognized only after an explicitly numbered chapter
+// and an explicit page segment, never from a bare trailing number.
+function genericPageRoute(u){
+ if(readerKind(u)!=="generic"||!["http:","https:"].includes(u.protocol)||u.username||u.password)return undefined;
+ const m=u.pathname.match(/^(.*)\/page[\/_-]([1-9]\d*)\/?$/i);
+ if(!m||!chapterPathMatch(readerPath(new URL(u.origin+m[1]))))return undefined;
+ const page=cleanPage({current:Number(m[2])});
+ return page?{chapterUrl:u.origin+m[1],page}:undefined;
+}
+
 function chapterRoute(url){
  let u;try{u=new URL(url)}catch{return url}
  if(readerKind(u)==="mangadex"){
   const m=u.pathname.match(/^(\/chapter\/[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12})(?:\/\d+)?\/?$/i);
   if(m)return u.origin+m[1];
  }
- return canonicalReaderUrl(u);
+ return genericPageRoute(u)?.chapterUrl||canonicalReaderUrl(u);
 }
 
 function cleanPage(p){
@@ -327,14 +337,16 @@ function cleanPage(p){
 
 function readerPage(url,labels=[]){
  let u;try{u=new URL(url)}catch{return undefined}
- let routePage;
+ let routePage=genericPageRoute(u)?.page;
  if(readerKind(u)==="mangadex"){
   const m=u.pathname.match(/^\/chapter\/[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}\/(\d+)\/?$/i);
   if(m)routePage=cleanPage({current:Number(m[1])});
  }
  for(const raw of labels.slice(0,20)){
   const text=String(raw||"").normalize("NFKC").trim();
-  const match=text.match(/^page\s+(\d+)\s*(?:of|\/)\s*(\d+)$/i);
+  const match=text.match(/^(?:page|p[aá]gina|seite|pagina)\s+(\d+)\s*(?:of|sur|de|von|di|\/)\s*(\d+)$/iu)
+   ||text.match(/^第?\s*(\d+)\s*[頁页]\s*(?:\/|共)\s*(\d+)\s*[頁页]?$/u)
+   ||text.match(/^(\d+)\s*페이지\s*\/\s*(\d+)\s*(?:페이지)?$/u);
   if(!match)continue;
   const p=cleanPage({current:Number(match[1]),total:Number(match[2])});
   if(p&&(!routePage||routePage.current===p.current))return p;
