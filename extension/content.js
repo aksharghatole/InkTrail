@@ -2,7 +2,7 @@
  if(globalThis.__inkTrailRunning)return;
  globalThis.__inkTrailRunning=true;
  let lookupUrl="",assignment=null,rule=null,lookupAt=0;
- let key="",lastTime=performance.now(),active=false,visibleSeconds=0,pending=0,lastSaved="",busy=false,offer=null,offerUntil=0,interacted=false,awaitingChoice=false,scrollEvidence=false,lastActivity=performance.now();
+ let key="",lastTime=performance.now(),active=false,visibleSeconds=0,pending=0,lastSaved="",busy=false,offer=null,offerUntil=0,interacted=false,scrollEvidence=false,lastActivity=performance.now();
  const removeOffer=()=>{offer?.remove();offer=null;offerUntil=0};
  function current(){
   if(rule&&ruleApplies(rule,location.href)){
@@ -23,13 +23,18 @@
   label.textContent="InkTrail · Continue from "+Math.round(pos.top/Math.max(1,pos.range)*100)+"%?";
   go.textContent="Resume";dismiss.textContent="Start here";
   for(const b of [go,dismiss])b.style.cssText="font:inherit;background:#e4c7fa;color:#231a2c;border:0;border-radius:6px;padding:8px;cursor:pointer";
-  go.onclick=()=>{if(key===identity){const p=position();window.scrollTo({top:resumeOffset(pos,p.range),behavior:"instant"});interacted=true;awaitingChoice=false;scrollEvidence=false;}removeOffer()};
-  dismiss.onclick=()=>{interacted=true;awaitingChoice=false;removeOffer()};
-  box.append(label,go,dismiss);shadow.append(box);document.documentElement.append(host);offer=host;awaitingChoice=true;offerUntil=performance.now()+30000;
+  go.onclick=()=>{if(key===identity){const p=position();window.scrollTo({top:resumeOffset(pos,p.range),behavior:"instant"});interacted=true;scrollEvidence=false;}removeOffer()};
+  dismiss.onclick=()=>{interacted=true;removeOffer()};
+  box.append(label,go,dismiss);shadow.append(box);document.documentElement.append(host);offer=host;offerUntil=performance.now()+30000;
  }
  for(const event of ["pointerdown","keydown","wheel","touchmove"]){
-  addEventListener(event,e=>{if(!e.isTrusted)return;lastActivity=performance.now();if(event==="wheel"||event==="touchmove"||(event==="keydown"&&["ArrowDown","ArrowUp","PageDown","PageUp"," ","End","Home"].includes(e.key)))scrollEvidence=true;
-   if(!offer){interacted=true;awaitingChoice=false;}
+  addEventListener(event,e=>{
+   if(!e.isTrusted)return;
+   lastActivity=performance.now();
+   if(offer&&e.composedPath().includes(offer))return;
+   const scrolling=event==="wheel"||event==="touchmove"||(event==="keydown"&&["ArrowDown","ArrowUp","PageDown","PageUp"," ","End","Home"].includes(e.key));
+   if(scrolling){scrollEvidence=true;if(offer)removeOffer();}
+   if(!offer)interacted=true;
   },{passive:true,capture:true});
  }
  async function tick(){
@@ -51,14 +56,16 @@
    const labels=[...document.querySelectorAll("[aria-label*=page i],.page-counter,.page-number,.reader-pagination,[data-page-counter]")].slice(0,20).flatMap(e=>[e.getAttribute("aria-label"),e.textContent?.slice(0,100)]).filter(Boolean);
    const page=readerPage(location.href,labels);
    if(key!==next){
-    key=next;visibleSeconds=0;pending=0;lastSaved="";interacted=false;awaitingChoice=false;scrollEvidence=false;removeOffer();
+    key=next;visibleSeconds=0;pending=0;lastSaved="";interacted=false;scrollEvidence=false;removeOffer();
+    const requested=location.href;
     const lookup=await chrome.runtime.sendMessage({type:"resumeLookup",reading:{...r,progress:0}});
+    if(location.href!==requested){key="";return;}
     if(!page&&lookup?.ok&&!lookup.completed&&position().top<150)showOffer(lookup.position,next);
     return;
    }
    visibleSeconds+=delta;pending=Math.min(15,pending+delta);
    if(offer&&now>=offerUntil)removeOffer();
-   if(offer||awaitingChoice)return;
+   if(offer)return;
    const p=position(),progress=page?pageProgress(page):p.range>100?Math.round(p.top/p.range*100):0;
    const completed=!page&&visibleSeconds>=30&&progress>=90&&scrollEvidence;
    const signature=next+"|"+(page?JSON.stringify(page):Math.round(p.top/20))+"|"+progress+"|"+completed;
