@@ -82,6 +82,24 @@ function detect(input){
 
 function keyFor(r){return r.origin+"|"+r.title.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()}
 
+// A title change on an already-known chapter must not create a second source.
+ // Only reuse an unambiguous same-origin chapter route with matching numbering.
+function stableReadingSource(library,reading){
+ const direct=keyFor(reading);
+ if(Object.hasOwn(library,direct))return {key:direct,reading};
+ const route=chapterRoute(reading.url);
+ let match=null;
+ for(const [key,series] of Object.entries(library)){
+  if(series.origin!==reading.origin)continue;
+  const corrected=resolveReading(series,reading);
+  const chapter=series.chapters[corrected.chapter];
+  if(!chapter||chapterRoute(chapter.url)!==route)continue;
+  if(match)return {key:direct,reading};
+  match={key,reading:{...reading,title:series.title}};
+ }
+ return match||{key:direct,reading};
+}
+
 function mergeEntry(old,r,now){
  const s=old||{key:keyFor(r),origin:r.origin,chapters:{}};
  r=resolveReading(s,r);
@@ -409,4 +427,4 @@ function cleanCatalog(input){
  return out;
 }
 
-if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
+if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};

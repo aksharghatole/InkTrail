@@ -32,3 +32,12 @@ test("history uses Korean and Chinese chapter labels consistently",()=>{
  assert.ok(candidates.every(c=>c.title==="푸른 달"));
  assert.equal(Object.keys(importHistory({},candidates).library).length,1);
 });
+
+test("history skips known chapter routes even when page titles change",()=>{
+ const a=importHistory({},historyCandidates([row(2)],origin));
+ const second=historyCandidates([row(2,{title:"Moon Official Chapter 2",url:row(2).url+"/page/4"})],origin);
+ assert.equal(second.length,1);
+ const b=importHistory(a.library,second);
+ assert.equal(b.skipped,1);
+ assert.deepEqual(b.library,a.library);
+});
