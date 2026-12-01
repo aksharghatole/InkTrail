@@ -1,0 +1,63 @@
+const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
+const source=fs.readFileSync(path.join(__dirname,"../extension/content.js"),"utf8");
+const core=require("../extension/core.js");
+function pane(top=0,range=1600){
+ return {nodeType:1,clientHeight:400,scrollHeight:400+range,scrollTop:top,closest:()=>null,contains:()=>false,querySelectorAll:()=>[{},{}],scrollTo({top}){this.scrollTop=top}};
+}
+async function fixture(initial=[pane(200)]){
+ let now=0,tick,candidates=initial,title="Moon Chapter 12";
+ const writes=[],events={};
+ const root={scrollHeight:3000,scrollTop:0,append(){}};
+ const location={href:"https://manga.example.org/manga/moon/chapter-12"};
+ const document={get title(){return title},visibilityState:"visible",hasFocus:()=>true,scrollingElement:root,documentElement:root,
+ querySelectorAll(selector){return selector===".reader,.reading-content,[data-reader],main,article"?candidates:[]},addEventListener(){}};
+ const context={...core,document,location,performance:{now:()=>now},innerHeight:1000,getComputedStyle:()=>({overflowY:"auto"}),window:{scrollTo({top}){root.scrollTop=top}},addEventListener:(name,fn)=>events[name]=fn,setInterval:fn=>tick=fn,chrome:{runtime:{sendMessage:async msg=>{
+  if(msg.type==="manualLookup"||msg.type==="resumeLookup")return {ok:true};
+  if(msg.type==="reading"){writes.push(msg.reading);return {ok:true};}
+  throw Error("Unexpected message");
+ }}}};
+ vm.runInNewContext(source,context);
+ await new Promise(resolve=>setImmediate(resolve));
+ return {writes,root,setCandidates(value){candidates=value},navigate(chapter){location.href="https://manga.example.org/manga/moon/chapter-"+chapter;title="Moon Chapter "+chapter},
+ scroll(el,top,trusted=true){events.wheel({isTrusted:trusted,composedPath:()=>[el,root]});el.scrollTop=top},
+ async advance(seconds){for(let i=0;i<seconds;i+=2){now+=2000;await tick();}}};
+}
+test("replacement pane does not overwrite progress until trusted scrolling moves it",async()=>{
+ const first=pane(600),f=await fixture([first]);await f.advance(12);
+ assert.equal(f.writes.at(-1).position.top,600);
+ const count=f.writes.length,next=pane();
+ f.setCandidates([next]);await f.advance(20);
+ assert.equal(f.writes.length,count);
+ f.scroll(next,800,false);await f.advance(10);assert.equal(f.writes.length,count);
+ f.scroll(next,1600);await f.advance(32);
+ assert.equal(f.writes.at(-1).position.top,1600);
+ assert.equal(f.writes.at(-1).completed,false);
+});
+test("ambiguous reader candidates preserve saved position",async()=>{
+ const first=pane(500),f=await fixture([first]);await f.advance(12);
+ const count=f.writes.length,other=pane();
+ f.setCandidates([first,other]);await f.advance(16);assert.equal(f.writes.length,count);
+ f.setCandidates([first]);await f.advance(12);assert.equal(f.writes.length,count);
+ f.scroll(first,700);await f.advance(12);assert.equal(f.writes.at(-1).position.top,700);
+});
+test("same-pane lazy loading records expanded scroll range",async()=>{
+ const reader=pane(600),f=await fixture([reader]);await f.advance(12);
+ assert.equal(f.writes.at(-1).position.range,1600);
+ reader.scrollHeight+=800;await f.advance(4);
+ assert.equal(f.writes.at(-1).position.range,2400);
+ assert.equal(f.writes.at(-1).progress,25);
+});
+test("SPA chapter change resets replacement guard and starts a fresh session",async()=>{
+ const first=pane(400),f=await fixture([first]);await f.advance(12);
+ const next=pane();f.setCandidates([next]);await f.advance(12);
+ assert.equal(f.writes.at(-1).chapter,"12");
+ f.navigate(13);await f.advance(14);
+ assert.equal(f.writes.at(-1).chapter,"13");
+ assert.equal(f.writes.at(-1).position.top,0);
+ assert.equal(f.writes.at(-1).completed,false);
+});
+test("document-root readers retain tracking and trusted completion",async()=>{
+ const f=await fixture([]);f.scroll(f.root,1900);await f.advance(32);
+ assert.equal(f.writes.at(-1).position.top,1900);
+ assert.equal(f.writes.at(-1).completed,true);
+});

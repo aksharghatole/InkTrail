@@ -3,7 +3,7 @@
  globalThis.__inkTrailRunning=true;
  let lookupUrl="",assignment=null,rule=null,lookupAt=0;
  let key="",lastTime=performance.now(),active=false,visibleSeconds=0,pending=0,lastSaved="",busy=false,offer=null,offerUntil=0,interacted=false,scrollEvidence=false,lastActivity=performance.now();
- let target=null,lastTop=0,inputUntil=0,targetChanged=false;
+ let target=null,lastTop=0,inputUntil=0,targetChanged=false,waitingForMovement=false;
  const removeOffer=()=>{offer?.remove();offer=null;offerUntil=0};
  function current(){
   if(rule&&ruleApplies(rule,location.href)){
@@ -29,7 +29,7 @@
   return {top:Math.max(0,Math.min(range,el.scrollTop)),range};
  }
  function readerInput(path){
-  if(!target)return false;
+  if(!target||scrollTarget()!==target)return false;
   if(target!==rootElement()&&!path.includes(target))return false;
   for(const el of path){
    if(el===target||el===rootElement())break;
@@ -89,7 +89,7 @@
    const page=readerPage(location.href,labels);
    const resolved=scrollTarget();
    if(key!==next){
-    key=next;visibleSeconds=0;pending=0;lastSaved="";interacted=false;scrollEvidence=false;target=resolved;targetChanged=false;inputUntil=0;lastTop=position()?.top||0;removeOffer();
+    key=next;visibleSeconds=0;pending=0;lastSaved="";interacted=false;scrollEvidence=false;target=resolved;targetChanged=false;waitingForMovement=false;inputUntil=0;lastTop=position()?.top||0;removeOffer();
     const requested=location.href;
     const lookup=await chrome.runtime.sendMessage({type:"resumeLookup",reading:{...r,progress:0}});
     if(location.href!==requested){key="";return;}
@@ -97,18 +97,25 @@
     return;
    }
    if(target!==resolved){
-    target=resolved;targetChanged=true;scrollEvidence=false;inputUntil=0;lastTop=position()?.top||0;removeOffer();
+    target=resolved;targetChanged=true;waitingForMovement=true;scrollEvidence=false;inputUntil=0;lastTop=position()?.top||0;removeOffer();
+    // Never carry the previous pane's unsaved time or save signature into a new layout.
+    pending=0;visibleSeconds=0;lastSaved="";
    }
    if(!page&&!target)return;
    const p=position();
-   if(p&&p.top!==lastTop&&inputUntil>0&&now<=inputUntil)scrollEvidence=true;
+   if(p&&p.top!==lastTop&&inputUntil>0&&now<=inputUntil){
+    scrollEvidence=true;waitingForMovement=false;inputUntil=0;
+   }
    if(p)lastTop=p.top;
+   // A newly mounted pane may start at zero while loading. Preserve the
+   // stored position until trusted reading input moves the replacement pane.
+   if(!page&&waitingForMovement)return;
    visibleSeconds+=delta;pending=Math.min(15,pending+delta);
    if(offer&&now>=offerUntil)removeOffer();
    if(offer)return;
    const progress=page?pageProgress(page):p.range>100?Math.round(p.top/p.range*100):0;
    const completed=!page&&!targetChanged&&visibleSeconds>=30&&progress>=90&&scrollEvidence;
-   const signature=next+"|"+(page?JSON.stringify(page):Math.round(p.top/20))+"|"+progress+"|"+completed;
+   const signature=next+"|"+(page?JSON.stringify(page):Math.round(p.top/20)+"/"+Math.round(p.range/20))+"|"+progress+"|"+completed;
    if(visibleSeconds<10||(signature===lastSaved&&pending<10))return;
    const result=await chrome.runtime.sendMessage({type:"reading",reading:{...r,progress,completed,...(page?{page}:{position:p}),seconds:pending}});
    if(result?.ok){lastSaved=signature;pending=0;}
