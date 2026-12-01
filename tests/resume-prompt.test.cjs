@@ -2,22 +2,22 @@ const test=require("node:test"),assert=require("node:assert/strict"),vm=require(
 const source=fs.readFileSync(path.join(__dirname,"../extension/content.js"),"utf8");
 const {detect,chapterRoute,readerPage,pageProgress,resumeOffset,sessionDelta}=require("../extension/core.js");
 async function fixture(){
- let now=0,tick,host,removed=0;
+ let now=0,tick,host,removed=0;const buttons=[];
  const events={},writes=[];
  const root={scrollHeight:2000,scrollTop:0,append(n){host=n;}};
  const location={href:"https://manga.example.org/manga/moon/chapter-12"};
  const node=()=>({style:{},append(){},attachShadow(){return node()},remove(){removed++}});
- const document={title:"Moon Chapter 12",visibilityState:"visible",hasFocus:()=>true,scrollingElement:root,documentElement:root,querySelectorAll:()=>[],createElement:node,addEventListener(){}};
+ const document={title:"Moon Chapter 12",visibilityState:"visible",hasFocus:()=>true,scrollingElement:root,documentElement:root,querySelectorAll:()=>[],createElement:tag=>{const n=node();if(tag==="button")buttons.push(n);return n},addEventListener(){}};
  const context={document,location,performance:{now:()=>now},innerHeight:1000,window:{scrollTo({top}){root.scrollTop=top}},addEventListener:(name,fn)=>events[name]=fn,setInterval:fn=>tick=fn,detect,chapterRoute,readerPage,pageProgress,resumeOffset,sessionDelta,chrome:{runtime:{sendMessage:async msg=>{
   if(msg.type==="manualLookup")return {ok:true};
-  if(msg.type==="resumeLookup")return {ok:true,position:{top:600,range:1000},completed:false};
+  if(msg.type==="resumeLookup")return {ok:true,position:{top:950,range:1000},completed:false};
   if(msg.type==="reading"){writes.push(msg.reading);return {ok:true};}
   throw Error("Unexpected message");
  }}}};
  vm.runInNewContext(source,context);
  await new Promise(resolve=>setImmediate(resolve));
  assert.ok(host,"resume prompt should appear");
- return {writes,root,events,get host(){return host},get removed(){return removed},async advance(seconds){for(let i=0;i<seconds;i+=2){now+=2000;await tick();}}};
+ return {writes,root,events,buttons,get host(){return host},get removed(){return removed},async advance(seconds){for(let i=0;i<seconds;i+=2){now+=2000;await tick();}}};
 }
 test("expired resume prompt releases tracking without further input",async()=>{
  const f=await fixture();
@@ -43,4 +43,11 @@ test("untrusted and prompt-internal scrolls do not dismiss the offer",async()=>{
  await f.advance(12);
  assert.equal(f.removed,0);
  assert.equal(f.writes.length,0);
+});
+
+test("confirming a near-end resume position does not mark the chapter complete",async()=>{
+ const f=await fixture();
+ f.buttons[0].onclick();await f.advance(36);
+ assert.equal(f.writes.at(-1).position.top,950);
+ assert.equal(f.writes.at(-1).completed,false);
 });

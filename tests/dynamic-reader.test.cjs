@@ -61,3 +61,28 @@ test("document-root readers retain tracking and trusted completion",async()=>{
  assert.equal(f.writes.at(-1).position.top,1900);
  assert.equal(f.writes.at(-1).completed,true);
 });
+
+test("early trusted scroll followed by a programmatic jump does not complete a chapter",async()=>{
+ const reader=pane(),f=await fixture([reader]);
+ f.scroll(reader,300);await f.advance(12);
+ f.scroll(reader,1600,false);await f.advance(26);
+ assert.equal(f.writes.at(-1).progress,100);
+ assert.equal(f.writes.at(-1).completed,false);
+});
+test("trusted arrival near the end must remain stable for six seconds",async()=>{
+ const reader=pane(),f=await fixture([reader]);await f.advance(30);
+ f.scroll(reader,1500);await f.advance(2);
+ assert.equal(f.writes.at(-1).completed,false);
+ await f.advance(6);
+ assert.equal(f.writes.at(-1).completed,true);
+});
+test("lazy-loading expansion invalidates earlier end evidence",async()=>{
+ const reader=pane(),f=await fixture([reader]);await f.advance(20);
+ f.scroll(reader,1600);await f.advance(4);
+ reader.scrollHeight+=800;await f.advance(12);
+ f.scroll(reader,2400,false);await f.advance(12);
+ assert.equal(f.writes.at(-1).completed,false);
+ f.scroll(reader,2200);await f.advance(2);
+ f.scroll(reader,2400);await f.advance(8);
+ assert.equal(f.writes.at(-1).completed,true);
+});
