@@ -95,14 +95,15 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   if(r?.url!==url)return {ok:false};
   if(!r||typeof r.title!=="string"||!r.title.trim()||r.title.length>180||typeof r.chapter!=="string"||!/^\d+(?:\.\d+)?$/.test(r.chapter)||!Number.isFinite(Number(r.chapter))||!Number.isFinite(r.progress))return {ok:false};
   const reading={title:assignment?.title||r.title.trim(),chapter:assignment?.chapter||String(Number(r.chapter)),origin:u.origin,url,progress:Math.max(0,Math.min(100,Math.round(r.progress))),completed:!cleanPage(r.page)&&r.completed===true&&r.progress>=90,page:cleanPage(r.page),position:cleanPage(r.page)?undefined:cleanPosition(r.position),seconds:typeof r.seconds==="number"?Math.min(15,Math.max(0,r.seconds)):0};
-  const key=keyFor(reading);
+  const source=stableReadingSource(library,reading),key=source.key;
+  const stable=source.reading;
   if(msg.type==="resumeLookup"){
-   const entry=library[key], corrected=resolveReading(entry,reading), c=entry?.chapters?.[corrected.chapter];
+   const entry=library[key], corrected=resolveReading(entry,stable), c=entry?.chapters?.[corrected.chapter];
    return {ok:true,position:c?.url===reading.url?cleanPosition(c.position):undefined,completed:Boolean(c?.completed)};
   }
   const now=Date.now();
   const {readingActivity={}}=await chrome.storage.local.get("readingActivity");
-  await chrome.storage.local.set({library:{...library,[key]:mergeEntry(library[key],reading,now)},readingActivity:recordActivity(readingActivity,key,reading.seconds,now)});
+  await chrome.storage.local.set({library:{...library,[key]:mergeEntry(library[key],stable,now)},readingActivity:recordActivity(readingActivity,key,reading.seconds,now)});
   return {ok:true};
  });
  queue.then(reply,e=>reply({ok:false,error:String(e.message||e)}));return true;
