@@ -3,6 +3,7 @@
  globalThis.__inkTrailRunning=true;
  let lookupUrl="",assignment=null,rule=null,lookupAt=0;
  let key="",lastTime=performance.now(),active=false,visibleSeconds=0,pending=0,lastSaved="",busy=false,offer=null,offerUntil=0,interacted=false,scrollEvidence=false,lastActivity=performance.now();
+ let target=null,lastTop=0,inputUntil=0,targetChanged=false;
  const removeOffer=()=>{offer?.remove();offer=null;offerUntil=0};
  function current(){
   if(rule&&ruleApplies(rule,location.href)){
@@ -10,20 +11,50 @@
   }
   return detect({url:location.href,title:document.title,headings:[...document.querySelectorAll("h1,h2")].slice(0,8).map(x=>x.textContent),readerImages:document.querySelectorAll("main img,article img,.reader img,.reading-content img").length});
  }
- function position(){
-  const root=document.scrollingElement||document.documentElement;
-  const range=Math.max(0,root.scrollHeight-innerHeight);
-  return {top:Math.max(0,Math.min(range,root.scrollTop)),range};
+ const rootElement=()=>document.scrollingElement||document.documentElement;
+ function scrollable(el){
+  return el?.nodeType===1&&el.clientHeight>100&&el.scrollHeight-el.clientHeight>100&&/^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowY);
+ }
+ function scrollTarget(){
+  const root=rootElement();
+  const candidates=[...document.querySelectorAll(".reader,.reading-content,[data-reader],main,article")].slice(0,100)
+   .filter(el=>el!==root&&scrollable(el)&&!el.closest("aside,nav,[role=navigation],.comments,.sidebar,[role=complementary]")&&el.querySelectorAll("img").length>=2);
+  // Prefer the innermost qualifying reader when containers are nested.
+  const leaves=candidates.filter(el=>!candidates.some(other=>other!==el&&el.contains(other)));
+  return leaves.length===1?leaves[0]:leaves.length>1?null:root;
+ }
+ function position(el=target){
+  if(!el)return null;
+  const range=Math.max(0,el.scrollHeight-(el===rootElement()?innerHeight:el.clientHeight));
+  return {top:Math.max(0,Math.min(range,el.scrollTop)),range};
+ }
+ function readerInput(path){
+  if(!target)return false;
+  if(target!==rootElement()&&!path.includes(target))return false;
+  for(const el of path){
+   if(el===target||el===rootElement())break;
+   if(scrollable(el))return false;
+  }
+  return true;
  }
  function showOffer(pos,identity){
   if(interacted||key!==identity||!pos||pos.top<150)return;
-  const host=document.createElement("div");host.style.cssText="position:fixed;right:16px;bottom:16px;z-index:2147483647";
+  const host=document.createElement("div");host.className="inktrail-resume-prompt";host.style.cssText="position:fixed;right:16px;bottom:16px;z-index:2147483647";
   const shadow=host.attachShadow({mode:"closed"}),box=document.createElement("div"),label=document.createElement("span"),go=document.createElement("button"),dismiss=document.createElement("button");
   box.style.cssText="display:flex;align-items:center;gap:8px;padding:12px;background:#24202d;color:#fff;border:1px solid #ab8bc5;border-radius:12px;font:14px system-ui;box-shadow:0 4px 20px #0005";
   label.textContent="InkTrail · Continue from "+Math.round(pos.top/Math.max(1,pos.range)*100)+"%?";
   go.textContent="Resume";dismiss.textContent="Start here";
   for(const b of [go,dismiss])b.style.cssText="font:inherit;background:#e4c7fa;color:#231a2c;border:0;border-radius:6px;padding:8px;cursor:pointer";
-  go.onclick=()=>{if(key===identity){const p=position();window.scrollTo({top:resumeOffset(pos,p.range),behavior:"instant"});interacted=true;scrollEvidence=false;}removeOffer()};
+  const offeredTarget=target,offeredUrl=location.href;
+  go.onclick=()=>{
+   if(key===identity&&location.href===offeredUrl&&target===offeredTarget&&scrollTarget()===offeredTarget){
+    const p=position(),top=resumeOffset(pos,p.range);
+    if(target===rootElement())window.scrollTo({top,behavior:"instant"});
+    else target.scrollTo({top,behavior:"instant"});
+    lastTop=position().top;inputUntil=0;interacted=true;scrollEvidence=false;
+   }
+   removeOffer();
+  };
   dismiss.onclick=()=>{interacted=true;removeOffer()};
   box.append(label,go,dismiss);shadow.append(box);document.documentElement.append(host);offer=host;offerUntil=performance.now()+30000;
  }
@@ -31,10 +62,11 @@
   addEventListener(event,e=>{
    if(!e.isTrusted)return;
    lastActivity=performance.now();
-   if(offer&&e.composedPath().includes(offer))return;
+   const path=e.composedPath();
+   if(offer&&path.includes(offer))return;
    const scrolling=event==="wheel"||event==="touchmove"||(event==="keydown"&&["ArrowDown","ArrowUp","PageDown","PageUp"," ","End","Home"].includes(e.key));
-   if(scrolling){scrollEvidence=true;if(offer)removeOffer();}
-   if(!offer)interacted=true;
+   if(scrolling&&readerInput(path)){inputUntil=performance.now()+4000;if(offer)removeOffer();}
+   if(!offer&&readerInput(path))interacted=true;
   },{passive:true,capture:true});
  }
  async function tick(){
@@ -55,19 +87,27 @@
    const next=chapterRoute(r.url)+"|"+r.title+"|"+r.chapter;
    const labels=[...document.querySelectorAll("[aria-label*=page i],.page-counter,.page-number,.reader-pagination,[data-page-counter]")].slice(0,20).flatMap(e=>[e.getAttribute("aria-label"),e.textContent?.slice(0,100)]).filter(Boolean);
    const page=readerPage(location.href,labels);
+   const resolved=scrollTarget();
    if(key!==next){
-    key=next;visibleSeconds=0;pending=0;lastSaved="";interacted=false;scrollEvidence=false;removeOffer();
+    key=next;visibleSeconds=0;pending=0;lastSaved="";interacted=false;scrollEvidence=false;target=resolved;targetChanged=false;inputUntil=0;lastTop=position()?.top||0;removeOffer();
     const requested=location.href;
     const lookup=await chrome.runtime.sendMessage({type:"resumeLookup",reading:{...r,progress:0}});
     if(location.href!==requested){key="";return;}
-    if(!page&&lookup?.ok&&!lookup.completed&&position().top<150)showOffer(lookup.position,next);
+    if(!page&&target&&scrollTarget()===target&&lookup?.ok&&!lookup.completed&&position().top<150)showOffer(lookup.position,next);
     return;
    }
+   if(target!==resolved){
+    target=resolved;targetChanged=true;scrollEvidence=false;inputUntil=0;lastTop=position()?.top||0;removeOffer();
+   }
+   if(!page&&!target)return;
+   const p=position();
+   if(p&&p.top!==lastTop&&inputUntil>0&&now<=inputUntil)scrollEvidence=true;
+   if(p)lastTop=p.top;
    visibleSeconds+=delta;pending=Math.min(15,pending+delta);
    if(offer&&now>=offerUntil)removeOffer();
    if(offer)return;
-   const p=position(),progress=page?pageProgress(page):p.range>100?Math.round(p.top/p.range*100):0;
-   const completed=!page&&visibleSeconds>=30&&progress>=90&&scrollEvidence;
+   const progress=page?pageProgress(page):p.range>100?Math.round(p.top/p.range*100):0;
+   const completed=!page&&!targetChanged&&visibleSeconds>=30&&progress>=90&&scrollEvidence;
    const signature=next+"|"+(page?JSON.stringify(page):Math.round(p.top/20))+"|"+progress+"|"+completed;
    if(visibleSeconds<10||(signature===lastSaved&&pending<10))return;
    const result=await chrome.runtime.sendMessage({type:"reading",reading:{...r,progress,completed,...(page?{page}:{position:p}),seconds:pending}});

@@ -53,3 +53,45 @@ test("Chromium extension loads, picks elements and imports a reading library",{t
   await library.getByRole('heading',{name:'Fixture Moon',exact:true}).waitFor();
  }finally{if(context)await context.close();await new Promise(resolve=>server.close(resolve));await fs.rm(temp,{recursive:true,force:true})}
 });
+
+test("nested reader pane tracks and restores its own scroll position",{timeout:120000},async()=>{
+ const temp=await fs.mkdtemp(path.join(os.tmpdir(),"inktrail-nested-"));
+ const extension=path.join(temp,"extension");
+ const server=http.createServer((req,res)=>{
+  res.writeHead(200,{"Content-Type":"text/html"});
+  res.end('<!doctype html><title>Fixture Moon Chapter 12</title><style>body{margin:0;overflow:hidden}.reader,aside{height:400px;overflow:auto;width:350px;display:inline-block;vertical-align:top}img{display:block;width:250px;height:700px}</style><main class="reader" tabindex="0"><h1>Fixture Moon</h1><img alt="panel one"><img alt="panel two"><img alt="panel three"></main><aside tabindex="0"><div style="height:3000px">Comments</div></aside>');
+ });
+ let context;
+ try{
+  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+  const origin="http://127.0.0.1:"+server.address().port,url=origin+"/manga/moon/chapter-12",key=origin+"|fixture moon";
+  await fs.cp(path.join(__dirname,"../extension"),extension,{recursive:true});
+  const manifestPath=path.join(extension,"manifest.json"),manifest=JSON.parse(await fs.readFile(manifestPath,"utf8"));
+  manifest.host_permissions=["http://127.0.0.1/*"];
+  await fs.writeFile(manifestPath,JSON.stringify(manifest));
+  context=await chromium.launchPersistentContext(path.join(temp,"profile"),{channel:"chromium",headless:true,args:["--disable-extensions-except="+extension,"--load-extension="+extension]});
+  const worker=context.serviceWorkers()[0]||await context.waitForEvent("serviceworker",{timeout:30000});
+  await worker.evaluate(async({origin,url,key})=>{
+   await chrome.storage.local.set({library:{[key]:{key,title:"Fixture Moon",origin,lastChapter:"12",updatedAt:1,chapters:{"12":{chapter:"12",url,progress:40,completed:false,updatedAt:1,position:{top:600,range:1700}}}}}});
+   await chrome.scripting.registerContentScripts([{id:"site-nested-fixture",matches:["http://127.0.0.1/*"],js:["core.js","rules-core.js","content.js"],runAt:"document_idle"}]);
+  },{origin,url,key});
+  const page=await context.newPage();await page.goto(url);await page.bringToFront();
+  await page.locator(".inktrail-resume-prompt").waitFor({timeout:30000});
+  await page.locator("aside").focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await page.locator(".inktrail-resume-prompt").waitFor({state:"detached"});
+  assert.ok(await page.locator(".reader").evaluate(el=>el.scrollTop)>500);
+  assert.equal(await page.evaluate(()=>window.scrollY),0);
+  const restored=await page.locator(".reader").evaluate(el=>el.scrollTop);
+  await page.locator("aside").hover();await page.mouse.wheel(0,1000);
+  await page.waitForTimeout(12000);
+  const stored=await worker.evaluate(async key=>(await chrome.storage.local.get("library")).library[key].chapters["12"],key);
+  assert.ok(Math.abs(stored.position.top-restored)<5);
+  assert.equal(stored.completed,false);
+  await page.locator(".reader").hover();await page.mouse.wheel(0,300);
+  await page.waitForTimeout(5000);
+  const updated=await worker.evaluate(async key=>(await chrome.storage.local.get("library")).library[key].chapters["12"],key);
+  assert.ok(updated.position.top>stored.position.top);
+ }finally{if(context)await context.close();await new Promise(resolve=>server.close(resolve));await fs.rm(temp,{recursive:true,force:true})}
+});
