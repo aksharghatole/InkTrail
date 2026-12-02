@@ -69,6 +69,22 @@ test("Chromium extension loads, picks elements and imports a reading library",{t
   assert.equal(await library.locator('#sort').inputValue(),'recent');
   assert.equal(await library.locator('#filter').inputValue(),'');
   await library.getByRole('heading',{name:'Fixture Moon',exact:true}).waitFor();
+  const aliasKey=origin+"|fixture moon reader";
+  await worker.evaluate(async({key,aliasKey})=>{
+   const {library}=await chrome.storage.local.get("library");
+   library[aliasKey]={...library[key],key:aliasKey,title:"Fixture Moon Reader"};
+   await chrome.storage.local.set({library});
+  },{key,aliasKey});
+  await library.getByText("Review possible duplicates (1)",{exact:true}).click();
+  await library.getByRole("button",{name:"Link duplicate sources",exact:true}).click();
+  await library.getByText("Review possible duplicates (0)",{exact:true}).waitFor();
+  const linked=await worker.evaluate(async({key,aliasKey})=>{
+   const {library}=await chrome.storage.local.get("library");return [library[key],library[aliasKey]];
+  },{key,aliasKey});
+  assert.ok(linked[0].groupId);
+  assert.equal(linked[0].groupId,linked[1].groupId);
+  assert.equal(linked[0].chapters["12.5"].completed,true);
+  assert.equal(linked[1].chapters["12.5"].completed,true);
  }finally{if(context)await context.close();await new Promise(resolve=>server.close(resolve));await fs.rm(temp,{recursive:true,force:true})}
 });
 
