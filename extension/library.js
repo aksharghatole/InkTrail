@@ -74,6 +74,22 @@ function render(){
   }
   article.append(catalog);
   const details=node("details");details.open=opened.has(s.key);details.ontoggle=()=>{if(details.open)opened.add(s.key);else opened.delete(s.key)};details.append(node("summary","Chapter history"));
+  const range=node("div",undefined,"actions link-controls"),from=node("input"),to=node("input");
+  const numbers=Object.keys(s.chapters).sort((a,b)=>Number(a)-Number(b));
+  from.value=numbers[0];to.value=numbers.at(-1);
+  for(const [field,label] of [[from,"First chapter"],[to,"Last chapter"]]){
+   field.type="text";field.inputMode="decimal";field.maxLength=32;field.setAttribute("aria-label",label+" for "+s.title);field.disabled=busy;field.style.width="100px";
+  }
+  function applyRange(completed){
+   const start=from.value.trim(),end=to.value.trim();
+   try{
+    const ids=chapterRangeIds(s.chapters,start,end);
+    if(!ids.length)throw Error("No tracked chapters in this range");
+    if(confirm("Mark "+ids.length+" tracked chapter(s) of "+s.title+" as "+(completed?"read":"unread")+"? Only this source changes."))edit(s.key,"completeRange",{from:start,to:end,completed});
+   }catch(e){$("notice").textContent=e.message}
+  }
+  range.append(node("small","Mark tracked chapters in range:"),from,to,button("Mark range read",()=>applyRange(true)),button("Mark range unread",()=>applyRange(false)));
+  details.append(range);
   for(const c of Object.values(s.chapters).sort((a,b)=>Number(b.chapter)-Number(a.chapter))){
    const row=node("div",undefined,"chapter"),label=node("div"),controls=node("div",undefined,"chapter-actions");label.append(link(c.url,"Chapter "+c.chapter),node("div",(c.completed?"Read":c.progress+"% progress")+" · "+formatReadingTime(c.readingSeconds)+" active"));
    const bar=node("progress");bar.max=100;bar.value=c.progress;bar.setAttribute("aria-label","Chapter progress");label.append(bar);
