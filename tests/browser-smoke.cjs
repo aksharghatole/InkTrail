@@ -86,7 +86,7 @@ test("Chromium extension loads, picks elements and imports a reading library",{t
   assert.equal(linked[0].chapters["12.5"].completed,true);
   assert.equal(linked[1].chapters["12.5"].completed,true);
   const source=library.locator("#list article").filter({has:library.getByRole("heading",{name:"Fixture Moon",exact:true})});
-  const details=source.locator("details").filter({has:source.getByText("Chapter history",{exact:true})});
+  const details=source.locator("details").filter({has:library.getByText("Chapter history",{exact:true})});
   if(!await details.evaluate(el=>el.open))await details.locator("summary").click();
   await source.getByRole("button",{name:"Mark range unread",exact:true}).click();
   await source.getByRole("button",{name:"Mark read",exact:true}).waitFor();
