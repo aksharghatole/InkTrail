@@ -243,6 +243,27 @@ function groupEdit(library,action){
  return result;
 }
 
+// Review candidates are based on shared same-origin chapter routes and numbers,
+ // never on title similarity alone. Limit work and results for large libraries.
+function duplicateSourcePairs(library){
+ const index=new Map(),pairs=new Map();
+ for(const [key,s] of Object.entries(library)){
+  for(const c of Object.values(s.chapters)){
+   const route=JSON.stringify([s.origin,c.chapter,chapterRoute(c.url)]);
+   const bucket=index.get(route)||[];
+   for(const other of bucket){
+    if(other.key===key||(s.groupId&&s.groupId===other.groupId))continue;
+    const keys=[other.key,key].sort(),id=JSON.stringify(keys);
+    if(!pairs.has(id)&&pairs.size>=100)continue;
+    const pair=pairs.get(id)||{keys,shared:0};
+    pair.shared++;pairs.set(id,pair);
+   }
+   if(bucket.length<100){bucket.push({key,groupId:s.groupId});index.set(route,bucket);}
+  }
+ }
+ return [...pairs.values()].sort((a,b)=>b.shared-a.shared||a.keys[0].localeCompare(b.keys[0])||a.keys[1].localeCompare(b.keys[1]));
+}
+
 function groupedLibrary(library){
  const groups=new Map();
  for(const s of Object.values(library)){
@@ -427,4 +448,4 @@ function cleanCatalog(input){
  return out;
 }
 
-if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
+if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};

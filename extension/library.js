@@ -12,7 +12,21 @@ async function send(message){
  catch(e){$("notice").textContent=e.message}finally{busy=false;render()}
 }
 const edit=(key,op,fields={})=>send({type:"libraryEdit",action:{key,op,...fields}});
+function renderDuplicates(){
+ const pairs=duplicateSourcePairs(library);
+ $("duplicateSummary").textContent="Review possible duplicates ("+pairs.length+(pairs.length===100?"+":"")+")";
+ const list=$("duplicateList");list.replaceChildren();
+ if(!pairs.length){list.append(node("p","No matching chapter routes found.","empty"));return;}
+ for(const pair of pairs){
+  const [a,b]=pair.keys.map(key=>library[key]),card=node("article"),actions=node("div",undefined,"actions");
+  card.append(node("h2",a.title+" / "+b.title),node("small",new URL(a.origin).hostname+" · "+pair.shared+" shared chapter"+(pair.shared===1?"":"s")));
+  actions.append(link(a.chapters[a.lastChapter].url,"Open "+a.title),link(b.chapters[b.lastChapter].url,"Open "+b.title),
+   button("Link duplicate sources",()=>{if(confirm("Link these sources and their existing groups? Both histories are retained and you can unlink them later."))edit(a.key,"link",{target:b.key})}));
+  card.append(actions);list.append(card);
+ }
+}
 function render(){
+ renderDuplicates();
  const sort=$("sort").value, unread=s=>Object.values(s.chapters).filter(c=>!c.completed).length;
  const compare=(a,b)=>sort==="title"?a.title.localeCompare(b.title):sort==="unread"?unread(b)-unread(a)||b.updatedAt-a.updatedAt:b.updatedAt-a.updatedAt;
  const all=Object.values(library).sort(compare), groups=groupedLibrary(library), chapters=groups.flatMap(g=>g.chapters);

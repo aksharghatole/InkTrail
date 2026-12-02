@@ -27,6 +27,10 @@ Generic chapter detection from URLs, headings and titles, including decimals, En
 
 Open **Manage library** from the popup (or the extension options). Search and filter series, set reading status, expand chapter history, correct chapter numbers, mark chapters read/unread, delete entries, and export or merge a JSON backup. Manual completion overrides subsequent automatic completion; a correction is remembered for its chapter URL. Deleting entries does not block future automatic tracking on that site. Imports validate and sanitize chapter URLs, retain existing series, and merge chapter progress without overwriting higher progress. Back up your library before major changes.
 
+## Review possible duplicates
+
+Open Review possible duplicates in the library to find same-origin sources sharing a chapter number and chapter route. The review lists up to 100 candidate pairs, prioritizing the number of shared chapters. Confirm Link duplicate sources to combine their story view without deleting either source or changing its history, settings or references. Already-linked sources are excluded. This is a reversible review, not a destructive merge; duplicates with no shared chapter route may require manual linking.
+
 ## Link reading websites
 
 In Manage library, choose another source under a series and click Link stories. Exact normalized title matches appear first as suggestions; no links are created automatically. Linked stories show a unified chapter history, read counts, alternate titles, source-specific resume links and the highest tracked chapter. A chapter is shown as read in the unified view if any source marks it read; underlying source progress is kept independently. Linking existing groups joins their membership. Unlink source restores its independent view without deleting history. Rename story changes the group display label. Links are included in JSON backups; importing an existing source retains its current group if present. Chapter numbers must correspond across sources for the unified view to be meaningful; season offsets are not automatically resolved.
