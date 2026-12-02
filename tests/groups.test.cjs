@@ -26,8 +26,12 @@ test("duplicate review finds shared chapter routes and preserves both sources on
 });
 test("duplicate review rejects same title or number without matching chapter route",()=>{
  const {duplicateSourcePairs}=require("../extension/core.js");
- const variants=[{...a,title:"Moon Reader",url:a.origin+"/different/chapter-1"},{...a,title:"Moon Reader",chapter:"2"},{...b,title:a.title}];
- for(const v of variants){const l={...seed(),[keyFor(v)]:mergeEntry(null,v,3)};assert.deepEqual(duplicateSourcePairs(l),[]);}
+ const variants=[{...a,title:"Moon Reader",url:a.origin+"/different/chapter-1"},{...a,title:"Moon Reader",chapter:"2"},{...b,title:a.title,origin:"https://third.example",url:"https://third.example/chapter-1"}];
+ for(const v of variants){const l={...seed(),[keyFor(v)]:mergeEntry(null,v,3)};assert.deepEqual(duplicateSourcePairs(l),[],JSON.stringify(v));}
+ // A different title on an already-recorded route is positive evidence,
+ // even when its title happens to match another source on another origin.
+ const alias={...b,title:a.title},k=keyFor(alias);
+ assert.deepEqual(duplicateSourcePairs({...seed(),[k]:mergeEntry(null,alias,3)}),[{keys:[kb,k].sort(),shared:1}]);
 });
 test("duplicate review counts multiple matching chapters and sorts strongest evidence first",()=>{
  const {duplicateSourcePairs}=require("../extension/core.js");
