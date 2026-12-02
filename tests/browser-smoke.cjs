@@ -2,6 +2,24 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs/promises"),os=require("node:os"),path=require("node:path"),http=require("node:http");
 const {chromium}=require("playwright");
+
+ // Wait for the correct extension worker and its Chrome APIs, not simply
+ // whichever service worker happens to start first in the browser context.
+async function inkTrailWorker(context){
+ const deadline=Date.now()+30000;
+ let lastError;
+ while(Date.now()<deadline){
+  for(const worker of context.serviceWorkers()){
+   if(!/^chrome-extension:\/\/[a-p]{32}\/background\.js$/.test(worker.url()))continue;
+   try{
+    if(await worker.evaluate(()=>globalThis.chrome?.runtime?.getManifest?.().name==="InkTrail"&&Boolean(chrome.storage?.local&&chrome.scripting&&chrome.tabs)))return worker;
+   }catch(e){lastError=e;}
+  }
+  await new Promise(resolve=>setTimeout(resolve,100));
+ }
+ throw new Error("InkTrail background worker APIs did not become ready",{cause:lastError});
+}
+
 test("Chromium extension loads, picks elements and imports a reading library",{timeout:120000},async()=>{
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),"inktrail-browser-"));
  const extension=path.join(temp,"extension");
@@ -16,7 +34,7 @@ test("Chromium extension loads, picks elements and imports a reading library",{t
   manifest.host_permissions=["http://127.0.0.1/*"];
   await fs.writeFile(manifestPath,JSON.stringify(manifest));
   context=await chromium.launchPersistentContext(path.join(temp,"profile"),{channel:"chromium",headless:true,args:["--disable-extensions-except="+extension,"--load-extension="+extension]});
-  const worker=context.serviceWorkers()[0]||await context.waitForEvent("serviceworker",{timeout:30000});
+  const worker=await inkTrailWorker(context);
   const id=new URL(worker.url()).host;
   const page=await context.newPage();await page.goto(url);
   const tabId=await worker.evaluate(async url=>{const tabs=await chrome.tabs.query({});return tabs.find(t=>t.url===url).id},url);
@@ -70,7 +88,7 @@ test("nested reader pane tracks and restores its own scroll position",{timeout:1
   manifest.host_permissions=["http://127.0.0.1/*"];
   await fs.writeFile(manifestPath,JSON.stringify(manifest));
   context=await chromium.launchPersistentContext(path.join(temp,"profile"),{channel:"chromium",headless:true,args:["--disable-extensions-except="+extension,"--load-extension="+extension]});
-  const worker=context.serviceWorkers()[0]||await context.waitForEvent("serviceworker",{timeout:30000});
+  const worker=await inkTrailWorker(context);
   await worker.evaluate(async({origin,url,key})=>{
    await chrome.storage.local.set({library:{[key]:{key,title:"Fixture Moon",origin,lastChapter:"12",updatedAt:1,chapters:{"12":{chapter:"12",url,progress:40,completed:false,updatedAt:1,position:{top:600,range:1700}}}}}});
    await chrome.scripting.registerContentScripts([{id:"site-nested-fixture",matches:["http://127.0.0.1/*"],js:["core.js","rules-core.js","content.js"],runAt:"document_idle"}]);

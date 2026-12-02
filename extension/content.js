@@ -3,7 +3,7 @@
  globalThis.__inkTrailRunning=true;
  let lookupUrl="",assignment=null,rule=null,lookupAt=0;
  let key="",lastTime=performance.now(),active=false,visibleSeconds=0,pending=0,lastSaved="",busy=false,offer=null,offerUntil=0,interacted=false,scrollEvidence=false,lastActivity=performance.now();
- let target=null,lastTop=0,inputUntil=0,targetChanged=false,waitingForMovement=false;
+ let target=null,lastTop=0,inputUntil=0,targetChanged=false,waitingForMovement=false,endReachedAt=null,lastRange=0;
  const removeOffer=()=>{offer?.remove();offer=null;offerUntil=0};
  function current(){
   if(rule&&ruleApplies(rule,location.href)){
@@ -51,7 +51,7 @@
     const p=position(),top=resumeOffset(pos,p.range);
     if(target===rootElement())window.scrollTo({top,behavior:"instant"});
     else target.scrollTo({top,behavior:"instant"});
-    lastTop=position().top;inputUntil=0;interacted=true;scrollEvidence=false;
+    lastTop=position().top;lastRange=position().range;inputUntil=0;interacted=true;scrollEvidence=false;endReachedAt=null;
    }
    removeOffer();
   };
@@ -89,7 +89,7 @@
    const page=readerPage(location.href,labels);
    const resolved=scrollTarget();
    if(key!==next){
-    key=next;visibleSeconds=0;pending=0;lastSaved="";interacted=false;scrollEvidence=false;target=resolved;targetChanged=false;waitingForMovement=false;inputUntil=0;lastTop=position()?.top||0;removeOffer();
+    key=next;visibleSeconds=0;pending=0;lastSaved="";interacted=false;scrollEvidence=false;target=resolved;targetChanged=false;waitingForMovement=false;inputUntil=0;lastTop=position()?.top||0;lastRange=position()?.range||0;endReachedAt=null;removeOffer();
     const requested=location.href;
     const lookup=await chrome.runtime.sendMessage({type:"resumeLookup",reading:{...r,progress:0}});
     if(location.href!==requested){key="";return;}
@@ -97,16 +97,22 @@
     return;
    }
    if(target!==resolved){
-    target=resolved;targetChanged=true;waitingForMovement=true;scrollEvidence=false;inputUntil=0;lastTop=position()?.top||0;removeOffer();
+    target=resolved;targetChanged=true;waitingForMovement=true;scrollEvidence=false;inputUntil=0;lastTop=position()?.top||0;lastRange=position()?.range||0;endReachedAt=null;removeOffer();
     // Never carry the previous pane's unsaved time or save signature into a new layout.
     pending=0;visibleSeconds=0;lastSaved="";
    }
    if(!page&&!target)return;
    const p=position();
-   if(p&&p.top!==lastTop&&inputUntil>0&&now<=inputUntil){
-    scrollEvidence=true;waitingForMovement=false;inputUntil=0;
+   if(p){
+    // A changed layout invalidates earlier end-of-chapter evidence.
+    if(p.range!==lastRange||p.range<=100||p.top/p.range<0.9)endReachedAt=null;
+    if(p.top!==lastTop&&inputUntil>0&&now<=inputUntil){
+     scrollEvidence=true;waitingForMovement=false;inputUntil=0;
+     if(p.top>lastTop&&p.range>100&&p.top/p.range>=0.9&&p.range===lastRange&&endReachedAt===null)endReachedAt=now;
+    }
+    lastTop=p.top;lastRange=p.range;
    }
-   if(p)lastTop=p.top;
+   if(page)endReachedAt=null;
    // A newly mounted pane may start at zero while loading. Preserve the
    // stored position until trusted reading input moves the replacement pane.
    if(!page&&waitingForMovement)return;
@@ -114,7 +120,7 @@
    if(offer&&now>=offerUntil)removeOffer();
    if(offer)return;
    const progress=page?pageProgress(page):p.range>100?Math.round(p.top/p.range*100):0;
-   const completed=!page&&!targetChanged&&visibleSeconds>=30&&progress>=90&&scrollEvidence;
+   const completed=!page&&!targetChanged&&visibleSeconds>=30&&progress>=90&&scrollEvidence&&endReachedAt!==null&&now-endReachedAt>=6000;
    const signature=next+"|"+(page?JSON.stringify(page):Math.round(p.top/20)+"/"+Math.round(p.range/20))+"|"+progress+"|"+completed;
    if(visibleSeconds<10||(signature===lastSaved&&pending<10))return;
    const result=await chrome.runtime.sendMessage({type:"reading",reading:{...r,progress,completed,...(page?{page}:{position:p}),seconds:pending}});
