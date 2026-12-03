@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 let library={},busy=false;
-const opened=new Set(),catalogOpened=new Set();
+const opened=new Set(),catalogOpened=new Set(),historyViews=new Map();
 const statuses=["reading","completed","paused","planned","dropped"];
 function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function button(text,fn,cls="secondary"){const b=node("button",text,cls);b.disabled=busy;b.addEventListener("click",fn);return b}
@@ -90,14 +90,38 @@ function render(){
   }
   range.append(node("small","Mark tracked chapters in range:"),from,to,button("Mark range read",()=>applyRange(true)),button("Mark range unread",()=>applyRange(false)));
   details.append(range);
-  for(const c of Object.values(s.chapters).sort((a,b)=>Number(b.chapter)-Number(a.chapter))){
+  const view=historyViews.get(s.key)||{query:"",status:"",sort:"descending",page:1};
+  historyViews.set(s.key,view);
+  const filters=node("div",undefined,"actions link-controls"),query=node("input"),statusFilter=node("select"),chapterSort=node("select"),navigation=node("div",undefined,"actions link-controls"),rows=node("div"),count=node("small");
+  query.type="search";query.placeholder="Find chapter number";query.value=view.query;query.setAttribute("aria-label","Find chapter for "+s.title);
+  for(const [control,label,options] of [[statusFilter,"Chapter status",[["","All chapters"],["read","Read"],["unread","Unread"]]],[chapterSort,"Chapter order",[["descending","Newest number first"],["ascending","Oldest number first"],["recent","Recently opened"]]]]){
+   control.setAttribute("aria-label",label+" for "+s.title);
+   for(const [value,text] of options){const o=node("option",text);o.value=value;control.append(o)}
+  }
+  statusFilter.value=view.status;chapterSort.value=view.sort;
+  const prev=button("Previous chapters",()=>{view.page--;renderRows()}),next=button("Next chapters",()=>{view.page++;renderRows()});
+  count.setAttribute("role","status");navigation.append(prev,count,next);
+  filters.append(query,statusFilter,chapterSort,button("Reset chapter filters",()=>{view.query=query.value="";view.status=statusFilter.value="";view.sort=chapterSort.value="descending";view.page=1;renderRows()}));
+  details.append(filters,navigation,rows);
+  query.oninput=()=>{view.query=query.value;view.page=1;renderRows()};
+  statusFilter.onchange=()=>{view.status=statusFilter.value;view.page=1;renderRows()};
+  chapterSort.onchange=()=>{view.sort=chapterSort.value;view.page=1;renderRows()};
+  function renderRows(){
+   const result=chapterHistoryPage(s.chapters,view);view.page=result.page;
+   prev.disabled=busy||result.page<=1;next.disabled=busy||result.page>=result.pages;
+   count.textContent=result.total+" matching chapters · Page "+result.page+" of "+result.pages;
+   rows.replaceChildren();
+   if(!result.total)rows.append(node("p","No matching chapters.","empty"));
+   for(const c of result.rows){
    const row=node("div",undefined,"chapter"),label=node("div"),controls=node("div",undefined,"chapter-actions");label.append(link(c.url,"Chapter "+c.chapter),node("div",(c.completed?"Read":c.progress+"% progress")+" · "+formatReadingTime(c.readingSeconds)+" active"));
    const bar=node("progress");bar.max=100;bar.value=c.progress;bar.setAttribute("aria-label","Chapter progress");label.append(bar);
    controls.append(button(c.completed?"Mark unread":"Mark read",()=>edit(s.key,"complete",{chapter:c.chapter,completed:!c.completed})));
    const field=node("input");field.type="text";field.inputMode="decimal";field.value=c.chapter;field.setAttribute("aria-label","Correct chapter "+c.chapter);field.disabled=busy;
    controls.append(field,button("Correct",()=>edit(s.key,"correct",{chapter:c.chapter,newChapter:field.value})),button("Delete",()=>{if(confirm("Delete chapter "+c.chapter+"? Tracking can add it again."))edit(s.key,"deleteChapter",{chapter:c.chapter})},"danger"));
-   row.append(label,controls);details.append(row);
+   row.append(label,controls);rows.append(row);
+   }
   }
+  renderRows();
   article.append(details);$("list").append(article)
  }
 }

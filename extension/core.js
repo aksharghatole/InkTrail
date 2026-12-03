@@ -111,6 +111,16 @@ function mergeEntry(old,r,now){
 }
 
 
+// History navigation never alters the chapter data or bulk action scope.
+function chapterHistoryPage(chapters,options={}){
+ const q=String(options.query||"").trim().normalize("NFKC");
+ const status=options.status,sort=options.sort;
+ const rows=Object.values(chapters).filter(c=>(!q||c.chapter.includes(q))&&(status!=="read"||c.completed)&&(status!=="unread"||!c.completed));
+ rows.sort((a,b)=>sort==="ascending"?Number(a.chapter)-Number(b.chapter):sort==="recent"?b.updatedAt-a.updatedAt||Number(b.chapter)-Number(a.chapter):Number(b.chapter)-Number(a.chapter));
+ const pages=Math.max(1,Math.ceil(rows.length/50)),page=Math.max(1,Math.min(pages,Number.isSafeInteger(options.page)?options.page:1));
+ return {rows:rows.slice((page-1)*50,page*50),total:rows.length,pages,page};
+}
+
 function chapterRangeIds(chapters,from,to){
  const valid=v=>typeof v==="string"&&/^\d+(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v));
  if(!valid(from)||!valid(to)||Number(from)>Number(to))throw Error("Enter a valid inclusive chapter range");
@@ -461,4 +471,4 @@ function cleanCatalog(input){
  return out;
 }
 
-if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
+if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,chapterHistoryPage,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
