@@ -85,3 +85,11 @@ test("history search, decimal chapter numbers and status filters compose",()=>{
  assert.equal(chapterHistoryPage(chapters,{query:"99",page:9}).page,1);
  assert.equal(chapterHistoryPage(chapters,{query:"99"}).total,0);
 });
+
+test("source pagination bounds rendered cards and clamps the last page",()=>{
+ const {sourceListPage}=require("../extension/core.js"),entries=Array.from({length:53},(_,i)=>i);
+ assert.equal(sourceListPage(entries).rows.length,25);
+ assert.deepEqual(sourceListPage(entries,2).rows,entries.slice(25,50));
+ assert.deepEqual(sourceListPage(entries,99),{rows:[50,51,52],total:53,pages:3,page:3});
+ assert.deepEqual(sourceListPage([],2),{rows:[],total:0,pages:1,page:1});
+});

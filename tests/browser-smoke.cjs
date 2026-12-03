@@ -108,6 +108,27 @@ test("Chromium extension loads, picks elements and imports a reading library",{t
   await source.getByRole("button",{name:"Reset chapter filters",exact:true}).click();
   assert.equal(await chapterSearch.inputValue(),"");
   assert.equal(await status.inputValue(),"");
+  const alias=library.locator("#list article").filter({has:library.getByRole("heading",{name:"Fixture Moon Reader",exact:true})});
+  assert.equal(await alias.locator(".chapter").count(),0,"collapsed history has no chapter rows");
+  await alias.getByText("Chapter history",{exact:true}).click();
+  await alias.getByRole("link",{name:"Chapter 12.5",exact:true}).waitFor();
+  await alias.getByText("Chapter history",{exact:true}).click();
+  await alias.locator(".chapter").waitFor({state:"detached"});
+  await worker.evaluate(async({origin,key})=>{
+   const {library}=await chrome.storage.local.get("library");
+   for(let i=1;i<=30;i++){
+    const title="Extra "+String(i).padStart(2,"0"),id=origin+"|"+title.toLowerCase(),chapter="1";
+    library[id]={key:id,title,origin,lastChapter:chapter,updatedAt:i,chapters:{[chapter]:{chapter,url:origin+"/manga/extra-"+i+"/chapter-1",progress:0,completed:false,updatedAt:i}}};
+   }
+   await chrome.storage.local.set({library});
+  },{origin,key});
+  await library.getByText("Showing 32 of 32 sources · 25 on this page",{exact:true}).waitFor();
+  assert.equal(await library.locator("#list article").count(),25);
+  await library.getByRole("button",{name:"Next sources",exact:true}).click();
+  assert.equal(await library.locator("#list article").count(),7);
+  await library.locator("#search").fill("Extra 30");
+  assert.equal(await library.locator("#list article").count(),1);
+  assert.equal(await library.locator("#sourcePage").textContent(),"Page 1 of 1");
  }finally{if(context)await context.close();await new Promise(resolve=>server.close(resolve));await fs.rm(temp,{recursive:true,force:true})}
 });
 

@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
-let library={},busy=false;
-const opened=new Set(),catalogOpened=new Set(),historyViews=new Map();
+let library={},busy=false,sourcePage=1;
+const opened=new Set(),catalogOpened=new Set(),historyViews=new Map(),groupOpened=new Set(),linkOpened=new Set();
 const statuses=["reading","completed","paused","planned","dropped"];
 function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function button(text,fn,cls="secondary"){const b=node("button",text,cls);b.disabled=busy;b.addEventListener("click",fn);return b}
@@ -12,6 +12,24 @@ async function send(message){
  catch(e){$("notice").textContent=e.message}finally{busy=false;render()}
 }
 const edit=(key,op,fields={})=>send({type:"libraryEdit",action:{key,op,...fields}});
+// Mount expensive sections only while open; remember expansion across refreshes.
+function lazyDetails(label,key,state,build){
+ const detail=node("details"),body=node("div");
+ detail.append(node("summary",label),body);
+ detail.open=state.has(key);
+ let mounted=false;
+ function sync(){
+  if(detail.open){
+   state.add(key);
+   if(!mounted){build(body);mounted=true;}
+  }else{
+   state.delete(key);body.replaceChildren();mounted=false;
+  }
+ }
+ detail.ontoggle=()=>{if(detail.isConnected)sync()};
+ if(detail.open)sync();
+ return detail;
+}
 function renderDuplicates(){
  const pairs=duplicateSourcePairs(library);
  $("duplicateSummary").textContent="Review possible duplicates ("+pairs.length+(pairs.length===100?"+":"")+")";
@@ -33,7 +51,10 @@ function render(){
  $("stats").replaceChildren(...[["Stories",groups.length],["Sources",all.length],["Unique chapters",chapters.length],["Chapters read",chapters.filter(c=>c.completed).length],["Active reading",formatReadingTime(all.flatMap(s=>Object.values(s.chapters)).reduce((n,c)=>n+(c.readingSeconds||0),0))]].map(([label,count])=>{const n=node("div",undefined,"stat");n.append(node("strong",count),node("span",label));return n}));
  const q=$("search").value.trim().toLowerCase(),filter=$("filter").value;
  const entries=all.filter(s=>(s.title.toLowerCase().includes(q)||(s.groupTitle||"").toLowerCase().includes(q)||new URL(s.origin).hostname.toLowerCase().includes(q))&&(!filter||(s.status||"reading")===filter));
- const visible=new Set(entries.map(s=>s.key));
+ const page=sourceListPage(entries,sourcePage);sourcePage=page.page;
+ const visible=new Set(page.rows.map(s=>s.key));
+ $("sourcePrev").disabled=busy||page.page<=1;$("sourceNext").disabled=busy||page.page>=page.pages;
+ $("sourcePage").textContent="Page "+page.page+" of "+page.pages;
  $("groups").replaceChildren();
  for(const g of groups.filter(g=>g.sources.length>1&&g.sources.some(s=>visible.has(s.key)))){
   const card=node("article",undefined,"group-card");
@@ -42,26 +63,44 @@ function render(){
   for(const s of g.sources)resume.append(link(s.chapters[s.lastChapter].url,new URL(s.origin).hostname+" · "+s.lastChapter));
   const name=node("input");name.value=g.title;name.maxLength=180;name.setAttribute("aria-label","Linked story name");resume.append(name,button("Rename story",()=>edit(g.sources[0].key,"renameGroup",{title:name.value})));
   card.append(resume);
-  const detail=node("details");detail.append(node("summary","Unified chapter history"));
-  for(const c of g.chapters){const row=node("div",undefined,"chapter");row.append(node("strong","Chapter "+c.chapter+" · "+(c.completed?"Read":c.progress+"% progress")));const links=node("div",undefined,"actions");for(const source of c.links)links.append(link(source.url,new URL(source.origin).hostname+" · "+source.title));row.append(links);detail.append(row)}
+  const detail=lazyDetails("Unified chapter history",g.id,groupOpened,body=>{
+   let page=1;
+   const navigation=node("div",undefined,"actions link-controls"),count=node("small"),rows=node("div");
+   const prev=button("Previous unified chapters",()=>{page--;draw()}),next=button("Next unified chapters",()=>{page++;draw()});
+   count.setAttribute("role","status");navigation.append(prev,count,next);body.append(navigation,rows);
+   function draw(){
+    const pages=Math.max(1,Math.ceil(g.chapters.length/50));page=Math.max(1,Math.min(pages,page));
+    prev.disabled=busy||page<=1;next.disabled=busy||page>=pages;count.textContent="Page "+page+" of "+pages;
+    rows.replaceChildren();
+    for(const c of g.chapters.slice((page-1)*50,page*50)){
+     const row=node("div",undefined,"chapter");row.append(node("strong","Chapter "+c.chapter+" · "+(c.completed?"Read":c.progress+"% progress")));
+     const links=node("div",undefined,"actions");for(const source of c.links)links.append(link(source.url,new URL(source.origin).hostname+" · "+source.title));row.append(links);rows.append(row);
+    }
+   }
+   draw();
+  });
   card.append(detail);$("groups").append(card);
  }
- $("matchCount").textContent=`Showing ${entries.length} of ${all.length} sources`;
+ $("matchCount").textContent=`Showing ${entries.length} of ${all.length} sources · ${page.rows.length} on this page`;
  $("list").replaceChildren();if(!entries.length){$("list").append(node("p",all.length?"No matching stories.":"Your library is empty. Enable tracking on a reading site to begin.","empty"));return}
- for(const s of entries){
+ for(const s of page.rows){
   const article=node("article"),head=node("div",undefined,"series-head"),info=node("div"),actions=node("div",undefined,"actions");
   info.append(node("h2",s.title),node("small",new URL(s.origin).hostname+" · "+Object.keys(s.chapters).length+" chapters · Last: "+s.lastChapter));
   const select=node("select");select.setAttribute("aria-label","Status for "+s.title);for(const status of statuses){const o=node("option",status);o.value=status;select.append(o)}select.value=s.status||"reading";select.disabled=busy;select.onchange=()=>edit(s.key,"status",{status:select.value});
   actions.append(select,link(s.chapters[s.lastChapter].url,"Resume"),button("Delete series",()=>{if(confirm("Delete this series and its chapter history? Tracking can add it again."))edit(s.key,"deleteSeries")},"danger"));head.append(info,actions);article.append(head);
-  const candidates=all.filter(t=>t.key!==s.key&&!(s.groupId&&t.groupId===s.groupId)).sort((a,b)=>Number(titleIdentity(b.title)===titleIdentity(s.title))-Number(titleIdentity(a.title)===titleIdentity(s.title))||a.title.localeCompare(b.title));
   const linking=node("div",undefined,"actions link-controls");
   if(s.groupId)linking.append(node("small","Linked to: "+s.groupTitle),button("Unlink source",()=>edit(s.key,"unlink")));
-  if(candidates.length){const picker=node("select");picker.setAttribute("aria-label","Link another source to "+s.title);const empty=node("option","Choose another source");empty.value="";picker.append(empty);
-   for(const t of candidates){const o=node("option",(titleIdentity(t.title)===titleIdentity(s.title)?"Suggested · ":"")+t.title+" ("+new URL(t.origin).hostname+")");o.value=t.key;picker.append(o)}
-   const join=button("Link stories",()=>{if(picker.value&&confirm("Link these stories and their existing groups? Original source histories are kept."))edit(s.key,"link",{target:picker.value})});
-   linking.append(picker,join);
-  }
   article.append(linking);
+  if(all.some(t=>t.key!==s.key&&!(s.groupId&&t.groupId===s.groupId))){
+   article.append(lazyDetails("Link another reading source",s.key,linkOpened,body=>{
+    const candidates=all.filter(t=>t.key!==s.key&&!(s.groupId&&t.groupId===s.groupId)).sort((a,b)=>Number(titleIdentity(b.title)===titleIdentity(s.title))-Number(titleIdentity(a.title)===titleIdentity(s.title))||a.title.localeCompare(b.title));
+    const controls=node("div",undefined,"actions link-controls"),picker=node("select");picker.setAttribute("aria-label","Link another source to "+s.title);picker.disabled=busy;
+    const empty=node("option","Choose another source");empty.value="";picker.append(empty);
+    for(const t of candidates){const o=node("option",(titleIdentity(t.title)===titleIdentity(s.title)?"Suggested · ":"")+t.title+" ("+new URL(t.origin).hostname+")");o.value=t.key;picker.append(o)}
+    controls.append(picker,button("Link stories",()=>{if(picker.value&&confirm("Link these stories and their existing groups? Original source histories are kept."))edit(s.key,"link",{target:picker.value})}));
+    body.append(controls);
+   }));
+  }
   const catalog=node("details");catalog.open=catalogOpened.has(s.key);catalog.ontoggle=()=>{if(catalog.open)catalogOpened.add(s.key);else catalogOpened.delete(s.key)};catalog.append(node("summary","External catalog references"));
   catalog.append(node("small","Optional local references. No account sync. Reference chapters do not change tracked progress."));
   for(const [provider,label] of [["anilist","AniList"],["mal","MyAnimeList"]]){
@@ -73,7 +112,7 @@ function render(){
    catalog.append(row);
   }
   article.append(catalog);
-  const details=node("details");details.open=opened.has(s.key);details.ontoggle=()=>{if(details.open)opened.add(s.key);else opened.delete(s.key)};details.append(node("summary","Chapter history"));
+  const details=lazyDetails("Chapter history",s.key,opened,body=>{
   const range=node("div",undefined,"actions link-controls"),from=node("input"),to=node("input");
   const numbers=Object.keys(s.chapters).sort((a,b)=>Number(a)-Number(b));
   from.value=numbers[0];to.value=numbers.at(-1);
@@ -89,7 +128,7 @@ function render(){
    }catch(e){$("notice").textContent=e.message}
   }
   range.append(node("small","Mark tracked chapters in range:"),from,to,button("Mark range read",()=>applyRange(true)),button("Mark range unread",()=>applyRange(false)));
-  details.append(range);
+  body.append(range);
   const view=historyViews.get(s.key)||{query:"",status:"",sort:"descending",page:1};
   historyViews.set(s.key,view);
   const filters=node("div",undefined,"actions link-controls"),query=node("input"),statusFilter=node("select"),chapterSort=node("select"),navigation=node("div",undefined,"actions link-controls"),rows=node("div"),count=node("small");
@@ -102,7 +141,7 @@ function render(){
   const prev=button("Previous chapters",()=>{view.page--;renderRows()}),next=button("Next chapters",()=>{view.page++;renderRows()});
   count.setAttribute("role","status");navigation.append(prev,count,next);
   filters.append(query,statusFilter,chapterSort,button("Reset chapter filters",()=>{view.query=query.value="";view.status=statusFilter.value="";view.sort=chapterSort.value="descending";view.page=1;renderRows()}));
-  details.append(filters,navigation,rows);
+  body.append(filters,navigation,rows);
   query.oninput=()=>{view.query=query.value;view.page=1;renderRows()};
   statusFilter.onchange=()=>{view.status=statusFilter.value;view.page=1;renderRows()};
   chapterSort.onchange=()=>{view.sort=chapterSort.value;view.page=1;renderRows()};
@@ -122,10 +161,14 @@ function render(){
    }
   }
   renderRows();
+  });
   article.append(details);$("list").append(article)
  }
 }
-$("search").oninput=render;$("filter").onchange=render;$("sort").onchange=render;$("resetFilters").onclick=()=>{$("search").value="";$("filter").value="";$("sort").value="recent";render()};
+function resetSourcePage(){sourcePage=1;render()}
+$("search").oninput=resetSourcePage;$("filter").onchange=resetSourcePage;$("sort").onchange=resetSourcePage;
+$("sourcePrev").onclick=()=>{sourcePage--;render()};$("sourceNext").onclick=()=>{sourcePage++;render()};
+$("resetFilters").onclick=()=>{$("search").value="";$("filter").value="";$("sort").value="recent";resetSourcePage()};
 $("export").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,library},null,2)],{type:"application/json"}));const a=node("a");a.href=url;a.download="inktrail-library.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $("import").onclick=()=>$("file").click();
 $("file").onchange=async()=>{const file=$("file").files[0];$("file").value="";if(!file)return;if(file.size>10*1024*1024){$("notice").textContent="Backup exceeds 10 MB.";return}try{const data=JSON.parse(await file.text());if(confirm("Merge this backup into your library? Existing series are retained."))await send({type:"libraryImport",data})}catch(e){$("notice").textContent="Invalid backup: "+e.message}};
