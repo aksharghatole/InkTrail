@@ -173,6 +173,19 @@ test("Chromium extension loads, picks elements and imports a reading library",{t
   await library.locator("#search").fill("Extra 30");
   assert.equal(await library.locator("#list article").count(),1);
   assert.equal(await library.locator("#sourcePage").textContent(),"Page 1 of 1");
+  await worker.evaluate(async()=>{
+   const today=localDay(Date.now()),yesterday=dayOffset(today,-1),previous=dayOffset(today,-7);
+   await chrome.storage.local.set({readingGoal:20,readingActivity:{[today]:{seconds:1800,stories:{}},[yesterday]:{seconds:600,stories:{}},[previous]:{seconds:900,stories:{}}}});
+  });
+  const analytics=await context.newPage();await analytics.goto("chrome-extension://"+id+"/analytics.html");
+  const period=analytics.getByRole("combobox",{name:"Reading trend period",exact:true});
+  await analytics.locator("#periodTrend .trend-row").first().waitFor();
+  await period.selectOption("7");
+  await analytics.locator("#periodComparison").getByText("Previous 7 days: 15m · 25m more",{exact:false}).waitFor();
+  assert.equal(await analytics.locator("#periodTrend .trend-row").count(),1);
+  assert.equal(await analytics.locator("#periodStats .stat").filter({hasText:"Goal days"}).locator("strong").textContent(),"1 / 7");
+  await period.selectOption("90");
+  assert.equal(await analytics.locator("#periodTrend .trend-row").count(),13);
  }finally{if(context)await context.close();await new Promise(resolve=>server.close(resolve));await fs.rm(temp,{recursive:true,force:true})}
 });
 

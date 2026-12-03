@@ -65,7 +65,7 @@ Open Release tracker and enable desktop notifications to grant the optional brow
 
 ## Reading analytics
 
-Open Analytics from Manage library to view daily and rolling 7/30-day active reading estimates, an 84-day calendar, current and longest streaks (at least one minute per day), daily goals, a 30-day story ranking and recent activity. New reading intervals are aggregated by device-local day; a session crossing midnight is assigned to the day it is saved. Up to 730 days are retained; historical library totals and browser history imports are not reconstructed. Clear activity removes daily history without removing chapter records or lifetime chapter time. Analytics are local and included in full backups.
+Open Analytics from Manage library to view daily and rolling 7/30-day active reading estimates, an 84-day calendar, current and longest streaks (at least one minute per day), daily goals, a 30-day story ranking and recent activity. Reading trends offer 7-, 30- and 90-day views with total time, average per calendar day, active days, days meeting your current goal, best day, previous equal-length period comparison and seven-day average bins (the oldest bin may be shorter). New reading intervals are aggregated by device-local day; a session crossing midnight is assigned to the day it is saved. Up to 730 days are retained; historical library totals and browser history imports are not reconstructed. Clear activity removes daily history without removing chapter records or lifetime chapter time. Analytics are local and included in full backups.
 
 ## Full backup and restore
 
