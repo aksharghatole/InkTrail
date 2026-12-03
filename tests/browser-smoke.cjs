@@ -95,6 +95,19 @@ test("Chromium extension loads, picks elements and imports a reading library",{t
   },{key,aliasKey});
   assert.equal(bulk[0].chapters["12.5"].manualCompletion,false);
   assert.equal(bulk[1].chapters["12.5"].completed,true);
+  const chapterSearch=source.getByRole("searchbox",{name:"Find chapter for Fixture Moon",exact:true});
+  await chapterSearch.fill("999");
+  await source.getByText("No matching chapters.",{exact:true}).waitFor();
+  await chapterSearch.fill("12.5");
+  await source.getByRole("link",{name:"Chapter 12.5",exact:true}).waitFor();
+  const status=source.getByRole("combobox",{name:"Chapter status for Fixture Moon",exact:true});
+  await status.selectOption("read");
+  await source.getByText("No matching chapters.",{exact:true}).waitFor();
+  await status.selectOption("unread");
+  await source.getByRole("link",{name:"Chapter 12.5",exact:true}).waitFor();
+  await source.getByRole("button",{name:"Reset chapter filters",exact:true}).click();
+  assert.equal(await chapterSearch.inputValue(),"");
+  assert.equal(await status.inputValue(),"");
  }finally{if(context)await context.close();await new Promise(resolve=>server.close(resolve));await fs.rm(temp,{recursive:true,force:true})}
 });
 

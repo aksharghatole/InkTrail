@@ -69,3 +69,19 @@ test("bulk range rejects invalid or empty selections and affects only one source
  const result=editLibrary(linked,{key,op:"completeRange",from:"1",to:"3",completed:true},4);
  assert.deepEqual(result[other],linked[other]);
 });
+
+test("chapter history pages sort numerically and clamp pages",()=>{
+ const {chapterHistoryPage}=require("../extension/core.js"),chapters={};
+ for(let i=1;i<=105;i++)chapters[i]={chapter:String(i),completed:i%2===0,updatedAt:i};
+ const first=chapterHistoryPage(chapters);
+ assert.equal(first.rows.length,50);assert.equal(first.rows[0].chapter,"105");assert.equal(first.pages,3);
+ const last=chapterHistoryPage(chapters,{page:99,sort:"ascending"});
+ assert.equal(last.page,3);assert.deepEqual(last.rows.map(c=>c.chapter),["101","102","103","104","105"]);
+});
+test("history search, decimal chapter numbers and status filters compose",()=>{
+ const {chapterHistoryPage}=require("../extension/core.js"),chapters={"2":{chapter:"2",completed:true,updatedAt:3},"2.5":{chapter:"2.5",completed:false,updatedAt:1},"12.5":{chapter:"12.5",completed:true,updatedAt:2}};
+ assert.deepEqual(chapterHistoryPage(chapters,{query:"２.５",status:"unread"}).rows.map(c=>c.chapter),["2.5"]);
+ assert.deepEqual(chapterHistoryPage(chapters,{sort:"recent"}).rows.map(c=>c.chapter),["2","12.5","2.5"]);
+ assert.equal(chapterHistoryPage(chapters,{query:"99",page:9}).page,1);
+ assert.equal(chapterHistoryPage(chapters,{query:"99"}).total,0);
+});
