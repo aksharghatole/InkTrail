@@ -141,3 +141,40 @@ test("backup merge retains local favorite removal and imports new preferences",(
  const bad=seed();bad[key].favorite=1;
  assert.throws(()=>validateBackup({version:1,library:bad}),/favorite/);
 });
+
+test("continue reading uses recent unfinished chapters from active sources only",()=>{
+ const {continueReading,groupedLibrary}=require("../extension/core.js");
+ const l=seed();
+ const add=(title,fields,time,status)=>{const r={...reading,title,...fields},k=keyFor(r);l[k]={...mergeEntry(null,r,time),status};return k};
+ const recent=add("Recent",{chapter:"3",url:reading.origin+"/recent/chapter-3"},9,"reading");
+ add("Paused",{progress:80},10,"paused");
+ add("Planned",{progress:80},11,"planned");
+ add("Done",{completed:true,progress:100},12,"reading");
+ add("Untouched",{progress:0},13,"reading");
+ add("Timed",{progress:0,seconds:10},8,"reading");
+ const rows=continueReading(groupedLibrary(l));
+ assert.deepEqual(rows.map(r=>r.title),["Recent","Timed","Blue Moon"]);
+ assert.equal(rows[0].key,recent);
+ assert.equal(rows[0].chapter.chapter,"3");
+});
+test("continue reading deduplicates linked sources and respects unified completion",()=>{
+ const {continueReading,groupedLibrary}=require("../extension/core.js");
+ const alias={...reading,title:"Blue Moon Reader"},other=keyFor(alias);
+ const l={...seed(),[other]:mergeEntry(null,alias,5)};
+ const linked=editLibrary(l,{key,op:"link",target:other},6);
+ const rows=continueReading(groupedLibrary(linked));
+ assert.equal(rows.length,1);assert.equal(rows[0].key,other);
+ const done=editLibrary(linked,{key,op:"complete",chapter:"2",completed:true},7);
+ assert.deepEqual(continueReading(groupedLibrary(done)),[]);
+});
+test("continue reading caps results and avoids stale earlier chapters after finishing latest",()=>{
+ const {continueReading,groupedLibrary}=require("../extension/core.js");
+ const l=seed();
+ l[key]=mergeEntry(l[key],{...reading,chapter:"3",url:reading.origin+"/chapter-3",progress:100,completed:true},2);
+ for(let i=0;i<10;i++){
+  const r={...reading,title:"Story "+i},k=keyFor(r);l[k]=mergeEntry(null,r,i+10);
+ }
+ const rows=continueReading(groupedLibrary(l));
+ assert.equal(rows.length,8);assert.equal(rows[0].title,"Story 9");
+ assert.ok(rows.every(r=>r.title!=="Blue Moon"));
+});

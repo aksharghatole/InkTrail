@@ -51,9 +51,14 @@ test("Chromium extension loads, picks elements and imports a reading library",{t
   library.on("dialog",d=>d.accept());
   await library.locator("#file").setInputFiles({name:"library.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(backup))});
   await library.getByRole("heading",{name:"Fixture Moon",exact:true}).waitFor();
+  const continueLink=library.getByRole("link",{name:"Continue Fixture Moon chapter 12.5",exact:true});
+  await continueLink.waitFor();
+  assert.equal(await continueLink.getAttribute("href"),url);
   await library.getByText("Chapter history",{exact:true}).click();
   await library.getByRole("button",{name:"Mark read",exact:true}).click();
   await library.getByRole("button",{name:"Mark unread",exact:true}).waitFor();
+  await continueLink.waitFor({state:"detached"});
+  await library.locator("#continueList").getByText("No unfinished active stories to resume.",{exact:true}).waitFor();
   const stored=await worker.evaluate(async key=>(await chrome.storage.local.get("library")).library[key],key);
   assert.equal(stored.chapters["12.5"].completed,true);
   await library.locator('#search').fill('127.0.0.1');
