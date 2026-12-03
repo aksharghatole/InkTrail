@@ -119,7 +119,7 @@ test("Chromium extension loads, picks elements and imports a reading library",{t
   assert.equal(await correction.inputValue(),"12.75");
   assert.equal(await correction.evaluate(el=>el===document.activeElement),true);
   await source.getByRole("link",{name:"Chapter 12.5",exact:true}).focus();
-  await source.getByText("1m 17s active",{exact:false}).waitFor();
+  await source.getByText("45% progress · 1m active",{exact:true}).waitFor();
   assert.equal(await correction.inputValue(),"12.75");
   await details.locator("summary").click();
   await correction.waitFor({state:"detached"});
