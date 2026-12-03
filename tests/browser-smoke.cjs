@@ -136,6 +136,17 @@ test("Chromium extension loads, picks elements and imports a reading library",{t
   assert.equal(await library.locator("#list article").count(),1);
   await library.getByRole("button",{name:"Reset filters",exact:true}).click();
   assert.equal(await library.locator("#list article").count(),2);
+  const favorite=source.getByRole("button",{name:"Favorite Fixture Moon",exact:true});
+  await favorite.click();
+  await library.locator("#list button[aria-label='Favorite Fixture Moon'][aria-pressed='true']").waitFor();
+  await library.getByRole("combobox",{name:"Filter favorites",exact:true}).selectOption("favorites");
+  assert.equal(await library.locator("#list article").count(),1);
+  await library.getByRole("button",{name:"Reset filters",exact:true}).click();
+  await library.getByRole("combobox",{name:"Sort stories",exact:true}).selectOption("favorites");
+  assert.equal(await library.locator("#list article h2").first().textContent(),"Fixture Moon");
+  await favorite.click();
+  await library.locator("#list button[aria-label='Favorite Fixture Moon'][aria-pressed='false']").waitFor();
+  await library.getByRole("button",{name:"Reset filters",exact:true}).click();
   const alias=library.locator("#list article").filter({has:library.getByRole("heading",{name:"Fixture Moon Reader",exact:true})});
   assert.equal(await alias.locator(".chapter").count(),0,"collapsed history has no chapter rows");
   await alias.getByText("Chapter history",{exact:true}).click();
