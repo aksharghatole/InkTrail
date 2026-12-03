@@ -40,3 +40,32 @@ test("pagination and exact chapter corrections retain the known source",()=>{
  assert.equal(found.key,key);
  assert.equal(mergeEntry(corrected[key],found.reading,3).lastChapter,"2.5");
 });
+
+test("bulk completion changes only existing chapters inside the inclusive range",()=>{
+ const l=seed();
+ for(const chapter of ["2.5","4"])l[key]=mergeEntry(l[key],{...reading,chapter,url:reading.url+"/"+chapter,seconds:7},3);
+ const before=l[key],result=editLibrary(l,{key,op:"completeRange",from:"2",to:"2.5",completed:true},4)[key];
+ assert.equal(result.chapters["2"].manualCompletion,true);
+ assert.equal(result.chapters["2.5"].completed,true);
+ assert.deepEqual(result.chapters["4"],before.chapters["4"]);
+ assert.equal(result.chapters["2.5"].readingSeconds,before.chapters["2.5"].readingSeconds);
+ assert.equal(result.lastChapter,before.lastChapter);
+ assert.equal(result.updatedAt,before.updatedAt);
+ assert.equal(before.chapters["2"].completed,false);
+ assert.deepEqual(Object.keys(result.chapters),Object.keys(before.chapters));
+});
+test("bulk unread persists through automatic tracking and backup",()=>{
+ let l=editLibrary(seed(),{key,op:"completeRange",from:"0",to:"9",completed:false},2);
+ l[key]=mergeEntry(l[key],{...reading,completed:true,progress:100},3);
+ assert.equal(l[key].chapters["2"].completed,false);
+ assert.equal(validateBackup({version:1,library:l})[key].chapters["2"].manualCompletion,false);
+});
+test("bulk range rejects invalid or empty selections and affects only one source",()=>{
+ const l=seed(),alias={...reading,title:"Other Moon"},other=keyFor(alias);
+ l[other]=mergeEntry(null,alias,1);
+ for(const [from,to] of [["3","1"],["","2"],["1e0","3"],["9","10"]])assert.throws(()=>editLibrary(l,{key,op:"completeRange",from,to,completed:true},3));
+ assert.throws(()=>editLibrary(l,{key,op:"completeRange",from:"1",to:"3",completed:"yes"},3));
+ const linked=editLibrary(l,{key,op:"link",target:other},3);
+ const result=editLibrary(linked,{key,op:"completeRange",from:"1",to:"3",completed:true},4);
+ assert.deepEqual(result[other],linked[other]);
+});

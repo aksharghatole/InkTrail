@@ -111,6 +111,12 @@ function mergeEntry(old,r,now){
 }
 
 
+function chapterRangeIds(chapters,from,to){
+ const valid=v=>typeof v==="string"&&/^\d+(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v));
+ if(!valid(from)||!valid(to)||Number(from)>Number(to))throw Error("Enter a valid inclusive chapter range");
+ return Object.keys(chapters).filter(id=>Number(id)>=Number(from)&&Number(id)<=Number(to));
+}
+
 function editLibrary(library,action,now){
  const key=action.key;
  if(typeof key!=="string"||!Object.hasOwn(library,key))throw Error("Series not found");
@@ -125,6 +131,13 @@ function editLibrary(library,action,now){
  if(action.op==="status"){
   if(!["reading","completed","paused","planned","dropped"].includes(action.status))throw Error("Invalid status");
   next[key]={...s,status:action.status};return next;
+ }
+ if(action.op==="completeRange"){
+  if(typeof action.completed!=="boolean")throw Error("Invalid completion");
+  const ids=chapterRangeIds(chapters,action.from,action.to);
+  if(!ids.length)throw Error("No tracked chapters in this range");
+  for(const id of ids)chapters[id]={...chapters[id],completed:action.completed,manualCompletion:action.completed};
+  next[key]={...s,chapters};return next;
  }
  const chapter=action.chapter;
  if(typeof chapter!=="string"||!Object.hasOwn(chapters,chapter))throw Error("Chapter not found");
@@ -448,4 +461,4 @@ function cleanCatalog(input){
  return out;
 }
 
-if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
+if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
