@@ -108,6 +108,25 @@ test("Chromium extension loads, picks elements and imports a reading library",{t
   await source.getByRole("button",{name:"Reset chapter filters",exact:true}).click();
   assert.equal(await chapterSearch.inputValue(),"");
   assert.equal(await status.inputValue(),"");
+  // Background library writes must not destroy pending edits or interrupt typing.
+  const correction=source.getByRole("textbox",{name:"Correct chapter 12.5",exact:true});
+  await correction.fill("12.75");
+  await worker.evaluate(async key=>{
+   const {library}=await chrome.storage.local.get("library");
+   library[key].chapters["12.5"].readingSeconds=77;
+   await chrome.storage.local.set({library});
+  },key);
+  assert.equal(await correction.inputValue(),"12.75");
+  assert.equal(await correction.evaluate(el=>el===document.activeElement),true);
+  await source.getByRole("link",{name:"Chapter 12.5",exact:true}).focus();
+  await source.getByText("45% progress · 1m active",{exact:true}).waitFor();
+  assert.equal(await correction.inputValue(),"12.75");
+  await details.locator("summary").click();
+  await correction.waitFor({state:"detached"});
+  await details.locator("summary").click();
+  await correction.waitFor();
+  assert.equal(await correction.inputValue(),"12.75");
+  await correction.fill("12.5");
   const alias=library.locator("#list article").filter({has:library.getByRole("heading",{name:"Fixture Moon Reader",exact:true})});
   assert.equal(await alias.locator(".chapter").count(),0,"collapsed history has no chapter rows");
   await alias.getByText("Chapter history",{exact:true}).click();

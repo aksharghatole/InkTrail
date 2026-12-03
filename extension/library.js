@@ -1,17 +1,52 @@
 const $=id=>document.getElementById(id);
-let library={},busy=false,sourcePage=1;
+let library={},busy=false,sourcePage=1,refreshPending=false;
+const drafts=new Map(),groupPages=new Map();
 const opened=new Set(),catalogOpened=new Set(),historyViews=new Map(),groupOpened=new Set(),linkOpened=new Set();
 const statuses=["reading","completed","paused","planned","dropped"];
 function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 function button(text,fn,cls="secondary"){const b=node("button",text,cls);b.disabled=busy;b.addEventListener("click",fn);return b}
 function link(url,text){const a=node("a",text);try{const u=new URL(url);if(["http:","https:"].includes(u.protocol)){a.href=u.href;a.target="_blank";a.rel="noopener noreferrer"}}catch{}return a}
-async function load(){({library={}}=await chrome.storage.local.get("library"));render()}
-async function send(message){
+// Drafts are tab-local and keyed by the actual source/field, not display labels.
+function draftField(field,key,initial){
+ const id=JSON.stringify(key),base=String(initial??"");
+ field.dataset.draft=id;
+ field.value=drafts.get(id)?.value??base;
+ const remember=()=>{
+  if(field.value===base)drafts.delete(id);
+  else drafts.set(id,{value:field.value,base});
+ };
+ field.addEventListener("input",remember);field.addEventListener("change",remember);
+ return id;
+}
+function clearDrafts(ids){for(const id of ids)drafts.delete(id)}
+function pruneDrafts(){
+ const groups=new Set(Object.values(library).map(s=>s.groupId?"group:"+s.groupId:null));
+ for(const [id] of drafts){
+  const [kind,key,chapter]=JSON.parse(id);
+  if(kind==="group"?!groups.has(key):!Object.hasOwn(library,key)||(kind==="chapter"&&!Object.hasOwn(library[key].chapters,chapter)))drafts.delete(id);
+ }
+}
+function editingField(){return document.activeElement?.matches("#list input,#list select,#list button,#groups input,#groups button")===true}
+async function load(){
+ ({library={}}=await chrome.storage.local.get("library"));
+ pruneDrafts();refreshPending=false;render();
+}
+async function refresh(){
+ if(busy||editingField()){refreshPending=true;return}
+ const {library:next={}}=await chrome.storage.local.get("library");
+ // Focus or a save can start while the asynchronous storage read is pending.
+ if(busy||editingField()){refreshPending=true;return}
+ library=next;pruneDrafts();refreshPending=false;render();
+}
+document.addEventListener("focusout",()=>{
+ if(refreshPending)setTimeout(()=>{if(refreshPending&&!busy&&!editingField())refresh().catch(()=>{})},0);
+});
+async function send(message,discard=[]){
  if(busy)return;busy=true;$("notice").textContent="Saving…";render();
- try{const r=await chrome.runtime.sendMessage(message);if(!r?.ok)throw Error(r?.error||"Could not save");await load();$("notice").textContent="Saved."}
+ try{const r=await chrome.runtime.sendMessage(message);if(!r?.ok)throw Error(r?.error||"Could not save");clearDrafts(discard);await load();$("notice").textContent="Saved."}
  catch(e){$("notice").textContent=e.message}finally{busy=false;render()}
 }
-const edit=(key,op,fields={})=>send({type:"libraryEdit",action:{key,op,...fields}});
+const edit=(key,op,fields={},discard=[])=>send({type:"libraryEdit",action:{key,op,...fields}},discard);
 // Mount expensive sections only while open; remember expansion across refreshes.
 function lazyDetails(label,key,state,build){
  const detail=node("details"),body=node("div");
@@ -61,15 +96,15 @@ function render(){
   card.append(node("h2",g.title),node("p",g.sources.length+" linked sources · "+g.chapters.length+" unique chapters · "+g.readCount+" read · Highest tracked: "+g.chapters[0]?.chapter),node("small","Aliases: "+g.aliases.join(" / ")));
   const resume=node("div",undefined,"actions");resume.append(link(g.last.url,"Resume last opened chapter "+g.last.chapter));
   for(const s of g.sources)resume.append(link(s.chapters[s.lastChapter].url,new URL(s.origin).hostname+" · "+s.lastChapter));
-  const name=node("input");name.value=g.title;name.maxLength=180;name.setAttribute("aria-label","Linked story name");resume.append(name,button("Rename story",()=>edit(g.sources[0].key,"renameGroup",{title:name.value})));
+  const name=node("input");const nameDraft=draftField(name,["group",g.id],g.title);name.maxLength=180;name.disabled=busy;name.setAttribute("aria-label","Linked story name");resume.append(name,button("Rename story",()=>edit(g.sources[0].key,"renameGroup",{title:name.value},[nameDraft])));
   card.append(resume);
   const detail=lazyDetails("Unified chapter history",g.id,groupOpened,body=>{
-   let page=1;
+   let page=groupPages.get(g.id)||1;
    const navigation=node("div",undefined,"actions link-controls"),count=node("small"),rows=node("div");
    const prev=button("Previous unified chapters",()=>{page--;draw()}),next=button("Next unified chapters",()=>{page++;draw()});
    count.setAttribute("role","status");navigation.append(prev,count,next);body.append(navigation,rows);
    function draw(){
-    const pages=Math.max(1,Math.ceil(g.chapters.length/50));page=Math.max(1,Math.min(pages,page));
+    const pages=Math.max(1,Math.ceil(g.chapters.length/50));page=Math.max(1,Math.min(pages,page));groupPages.set(g.id,page);
     prev.disabled=busy||page<=1;next.disabled=busy||page>=pages;count.textContent="Page "+page+" of "+pages;
     rows.replaceChildren();
     for(const c of g.chapters.slice((page-1)*50,page*50)){
@@ -97,7 +132,8 @@ function render(){
     const controls=node("div",undefined,"actions link-controls"),picker=node("select");picker.setAttribute("aria-label","Link another source to "+s.title);picker.disabled=busy;
     const empty=node("option","Choose another source");empty.value="";picker.append(empty);
     for(const t of candidates){const o=node("option",(titleIdentity(t.title)===titleIdentity(s.title)?"Suggested · ":"")+t.title+" ("+new URL(t.origin).hostname+")");o.value=t.key;picker.append(o)}
-    controls.append(picker,button("Link stories",()=>{if(picker.value&&confirm("Link these stories and their existing groups? Original source histories are kept."))edit(s.key,"link",{target:picker.value})}));
+    const linkDraft=draftField(picker,["link",s.key],"");if(!picker.value)picker.value="";
+    controls.append(picker,button("Link stories",()=>{if(picker.value&&confirm("Link these stories and their existing groups? Original source histories are kept."))edit(s.key,"link",{target:picker.value},[linkDraft])}));
     body.append(controls);
    }));
   }
@@ -105,17 +141,17 @@ function render(){
   catalog.append(node("small","Optional local references. No account sync. Reference chapters do not change tracked progress."));
   for(const [provider,label] of [["anilist","AniList"],["mal","MyAnimeList"]]){
    const ref=s.catalog?.[provider],row=node("div",undefined,"actions link-controls"),id=node("input"),progress=node("input");
-   id.value=ref?.id||"";id.placeholder=label+" manga ID or URL";id.setAttribute("aria-label",label+" manga ID or URL for "+s.title);id.maxLength=300;id.disabled=busy;
-   progress.value=ref?.progress??"";progress.placeholder="Reference chapter";progress.inputMode="decimal";progress.setAttribute("aria-label",label+" reference chapter for "+s.title);progress.maxLength=16;progress.disabled=busy;
-   row.append(link(catalogSearch(provider,s.title),"Find on "+label),id,progress,button("Save "+label,()=>edit(s.key,"catalog",{provider,input:id.value,progress:progress.value})));
-   if(ref&&catalogUrl(provider,ref.id))row.append(link(catalogUrl(provider,ref.id),"Open "+label),button("Remove "+label,()=>edit(s.key,"catalog",{provider,input:""})));
+   const idDraft=draftField(id,["catalog",s.key,provider,"id"],ref?.id||"");id.placeholder=label+" manga ID or URL";id.setAttribute("aria-label",label+" manga ID or URL for "+s.title);id.maxLength=300;id.disabled=busy;
+   const progressDraft=draftField(progress,["catalog",s.key,provider,"progress"],ref?.progress??"");progress.placeholder="Reference chapter";progress.inputMode="decimal";progress.setAttribute("aria-label",label+" reference chapter for "+s.title);progress.maxLength=16;progress.disabled=busy;
+   row.append(link(catalogSearch(provider,s.title),"Find on "+label),id,progress,button("Save "+label,()=>edit(s.key,"catalog",{provider,input:id.value,progress:progress.value},[idDraft,progressDraft])));
+   if(ref&&catalogUrl(provider,ref.id))row.append(link(catalogUrl(provider,ref.id),"Open "+label),button("Remove "+label,()=>edit(s.key,"catalog",{provider,input:""},[idDraft,progressDraft])));
    catalog.append(row);
   }
   article.append(catalog);
   const details=lazyDetails("Chapter history",s.key,opened,body=>{
   const range=node("div",undefined,"actions link-controls"),from=node("input"),to=node("input");
   const numbers=Object.keys(s.chapters).sort((a,b)=>Number(a)-Number(b));
-  from.value=numbers[0];to.value=numbers.at(-1);
+  const fromDraft=draftField(from,["range",s.key,"from"],numbers[0]),toDraft=draftField(to,["range",s.key,"to"],numbers.at(-1));
   for(const [field,label] of [[from,"First chapter"],[to,"Last chapter"]]){
    field.type="text";field.inputMode="decimal";field.maxLength=32;field.setAttribute("aria-label",label+" for "+s.title);field.disabled=busy;field.style.width="100px";
   }
@@ -155,8 +191,8 @@ function render(){
    const row=node("div",undefined,"chapter"),label=node("div"),controls=node("div",undefined,"chapter-actions");label.append(link(c.url,"Chapter "+c.chapter),node("div",(c.completed?"Read":c.progress+"% progress")+" · "+formatReadingTime(c.readingSeconds)+" active"));
    const bar=node("progress");bar.max=100;bar.value=c.progress;bar.setAttribute("aria-label","Chapter progress");label.append(bar);
    controls.append(button(c.completed?"Mark unread":"Mark read",()=>edit(s.key,"complete",{chapter:c.chapter,completed:!c.completed})));
-   const field=node("input");field.type="text";field.inputMode="decimal";field.value=c.chapter;field.setAttribute("aria-label","Correct chapter "+c.chapter);field.disabled=busy;
-   controls.append(field,button("Correct",()=>edit(s.key,"correct",{chapter:c.chapter,newChapter:field.value})),button("Delete",()=>{if(confirm("Delete chapter "+c.chapter+"? Tracking can add it again."))edit(s.key,"deleteChapter",{chapter:c.chapter})},"danger"));
+   const field=node("input");field.type="text";field.inputMode="decimal";const correctionDraft=draftField(field,["chapter",s.key,c.chapter],c.chapter);field.setAttribute("aria-label","Correct chapter "+c.chapter);field.disabled=busy;
+   controls.append(field,button("Correct",()=>edit(s.key,"correct",{chapter:c.chapter,newChapter:field.value},[correctionDraft])),button("Delete",()=>{if(confirm("Delete chapter "+c.chapter+"? Tracking can add it again."))edit(s.key,"deleteChapter",{chapter:c.chapter})},"danger"));
    row.append(label,controls);rows.append(row);
    }
   }
@@ -172,5 +208,5 @@ $("resetFilters").onclick=()=>{$("search").value="";$("filter").value="";$("sort
 $("export").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,library},null,2)],{type:"application/json"}));const a=node("a");a.href=url;a.download="inktrail-library.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $("import").onclick=()=>$("file").click();
 $("file").onchange=async()=>{const file=$("file").files[0];$("file").value="";if(!file)return;if(file.size>10*1024*1024){$("notice").textContent="Backup exceeds 10 MB.";return}try{const data=JSON.parse(await file.text());if(confirm("Merge this backup into your library? Existing series are retained."))await send({type:"libraryImport",data})}catch(e){$("notice").textContent="Invalid backup: "+e.message}};
-chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes.library)load().catch(()=>{})});
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes.library)refresh().catch(()=>{})});
 load().catch(e=>$("notice").textContent=e.message);
