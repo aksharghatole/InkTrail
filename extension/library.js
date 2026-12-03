@@ -26,14 +26,17 @@ function pruneDrafts(){
   if(kind==="group"?!groups.has(key):!Object.hasOwn(library,key)||(kind==="chapter"&&!Object.hasOwn(library[key].chapters,chapter)))drafts.delete(id);
  }
 }
-function editingField(){return document.activeElement?.matches("#list input,#list select,#groups input")===true}
+function editingField(){return document.activeElement?.matches("#list input,#list select,#list button,#groups input,#groups button")===true}
 async function load(){
  ({library={}}=await chrome.storage.local.get("library"));
  pruneDrafts();refreshPending=false;render();
 }
 async function refresh(){
  if(busy||editingField()){refreshPending=true;return}
- await load();
+ const {library:next={}}=await chrome.storage.local.get("library");
+ // Focus or a save can start while the asynchronous storage read is pending.
+ if(busy||editingField()){refreshPending=true;return}
+ library=next;pruneDrafts();refreshPending=false;render();
 }
 document.addEventListener("focusout",()=>{
  if(refreshPending)setTimeout(()=>{if(refreshPending&&!busy&&!editingField())refresh().catch(()=>{})},0);
@@ -93,7 +96,7 @@ function render(){
   card.append(node("h2",g.title),node("p",g.sources.length+" linked sources · "+g.chapters.length+" unique chapters · "+g.readCount+" read · Highest tracked: "+g.chapters[0]?.chapter),node("small","Aliases: "+g.aliases.join(" / ")));
   const resume=node("div",undefined,"actions");resume.append(link(g.last.url,"Resume last opened chapter "+g.last.chapter));
   for(const s of g.sources)resume.append(link(s.chapters[s.lastChapter].url,new URL(s.origin).hostname+" · "+s.lastChapter));
-  const name=node("input");const nameDraft=draftField(name,["group",g.id],g.title);name.maxLength=180;name.setAttribute("aria-label","Linked story name");resume.append(name,button("Rename story",()=>edit(g.sources[0].key,"renameGroup",{title:name.value},[nameDraft])));
+  const name=node("input");const nameDraft=draftField(name,["group",g.id],g.title);name.maxLength=180;name.disabled=busy;name.setAttribute("aria-label","Linked story name");resume.append(name,button("Rename story",()=>edit(g.sources[0].key,"renameGroup",{title:name.value},[nameDraft])));
   card.append(resume);
   const detail=lazyDetails("Unified chapter history",g.id,groupOpened,body=>{
    let page=groupPages.get(g.id)||1;
