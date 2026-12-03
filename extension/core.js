@@ -133,6 +133,23 @@ function chapterRangeIds(chapters,from,to){
  return Object.keys(chapters).filter(id=>Number(id)>=Number(from)&&Number(id)<=Number(to));
 }
 
+// Tags are local labels, not series identities. Preserve first spelling on
+// case-insensitive duplicates and validate both user edits and backup data.
+function normalizeTags(input){
+ if(!Array.isArray(input)||input.length>100)throw Error("Invalid tags");
+ const result=[],seen=new Set();
+ for(const raw of input){
+  if(typeof raw!=="string"||raw.length>256||/[\p{Cc}\p{Cf}]/u.test(raw))throw Error("Invalid tag");
+  const label=raw.normalize("NFKC").trim().replace(/\s+/g," ");
+  if(!label)continue;
+  if(label.length>32||label.includes(","))throw Error("Tags must be 1–32 characters without commas");
+  const key=label.toLowerCase();
+  if(!seen.has(key)){seen.add(key);result.push(label);}
+  if(result.length>12)throw Error("Use at most 12 tags per source");
+ }
+ return result;
+}
+
 function editLibrary(library,action,now){
  const key=action.key;
  if(typeof key!=="string"||!Object.hasOwn(library,key))throw Error("Series not found");
@@ -143,6 +160,9 @@ function editLibrary(library,action,now){
   if(!["anilist","mal"].includes(action.provider))throw Error("Unsupported catalog");
   const catalog={...cleanCatalog(s.catalog),[action.provider]:catalogReference(action.provider,action.input,action.progress)};
   next[key]={...s,catalog};return next;
+ }
+ if(action.op==="tags"){
+  next[key]={...s,tags:normalizeTags(action.tags)};return next;
  }
  if(action.op==="status"){
   if(!["reading","completed","paused","planned","dropped"].includes(action.status))throw Error("Invalid status");
@@ -214,7 +234,7 @@ function validateBackup(data){
    if(parsed.origin===s.origin&&!parsed.username&&!parsed.password&&Object.hasOwn(chapters,chapter))corrections[canonicalReaderUrl(parsed)]=chapter;
   }
   const group=typeof s.groupId==="string"&&s.groupId.startsWith("linked:")&&s.groupId.length<=2048&&typeof s.groupTitle==="string"&&s.groupTitle.trim()&&s.groupTitle.length<=180?{groupId:s.groupId,groupTitle:s.groupTitle.trim()}:{};
-  safe[key]={...group,catalog:cleanCatalog(s.catalog),key,title:s.title,origin:s.origin,chapters,lastChapter:s.lastChapter,updatedAt:s.updatedAt,corrections,status:["reading","completed","paused","planned","dropped"].includes(s.status)?s.status:"reading"};
+  safe[key]={...group,...(Object.hasOwn(s,"tags")?{tags:normalizeTags(s.tags)}:{}),catalog:cleanCatalog(s.catalog),key,title:s.title,origin:s.origin,chapters,lastChapter:s.lastChapter,updatedAt:s.updatedAt,corrections,status:["reading","completed","paused","planned","dropped"].includes(s.status)?s.status:"reading"};
  }
  return safe;
 }
@@ -232,7 +252,7 @@ function combineLibraries(current, incoming){
    chapters[id]={...latest,...(prev.url===c.url&&(prev.manual===true||c.manual===true)?{manual:true}:{}),readingSeconds:Math.max(prev.readingSeconds||0,c.readingSeconds||0),progress:Math.max(prev.progress,c.progress),completed:typeof manual==="boolean"?manual:prev.completed||c.completed,...(typeof manual==="boolean"?{manualCompletion:manual}:{})};
   }
   const latest=s.updatedAt>old.updatedAt?s:old;
-  result[key]={...latest,catalog:{...cleanCatalog(s.catalog),...cleanCatalog(old.catalog)},...(old.groupId?{groupId:old.groupId,groupTitle:old.groupTitle}:s.groupId?{groupId:s.groupId,groupTitle:s.groupTitle}:{}),chapters,corrections:{...s.corrections,...old.corrections}};
+  result[key]={...latest,...(Object.hasOwn(old,"tags")?{tags:old.tags}:Object.hasOwn(s,"tags")?{tags:s.tags}:{}),catalog:{...cleanCatalog(s.catalog),...cleanCatalog(old.catalog)},...(old.groupId?{groupId:old.groupId,groupTitle:old.groupTitle}:s.groupId?{groupId:s.groupId,groupTitle:s.groupTitle}:{}),chapters,corrections:{...s.corrections,...old.corrections}};
  }
  return result;
 }
@@ -477,4 +497,4 @@ function cleanCatalog(input){
  return out;
 }
 
-if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,sourceListPage,chapterHistoryPage,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
+if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,normalizeTags,sourceListPage,chapterHistoryPage,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};

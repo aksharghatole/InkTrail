@@ -127,6 +127,15 @@ test("Chromium extension loads, picks elements and imports a reading library",{t
   await correction.waitFor();
   assert.equal(await correction.inputValue(),"12.75");
   await correction.fill("12.5");
+  const tags=source.getByRole("textbox",{name:"Tags for Fixture Moon",exact:true});
+  await tags.fill("Fantasy, fantasy, Favorites");
+  await source.getByRole("button",{name:"Save tags",exact:true}).click();
+  await library.getByText("Saved.",{exact:true}).waitFor();
+  assert.equal(await tags.inputValue(),"Fantasy, Favorites");
+  await library.getByRole("combobox",{name:"Filter tag",exact:true}).selectOption("fantasy");
+  assert.equal(await library.locator("#list article").count(),1);
+  await library.getByRole("button",{name:"Reset filters",exact:true}).click();
+  assert.equal(await library.locator("#list article").count(),2);
   const alias=library.locator("#list article").filter({has:library.getByRole("heading",{name:"Fixture Moon Reader",exact:true})});
   assert.equal(await alias.locator(".chapter").count(),0,"collapsed history has no chapter rows");
   await alias.getByText("Chapter history",{exact:true}).click();

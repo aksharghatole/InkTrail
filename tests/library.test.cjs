@@ -93,3 +93,28 @@ test("source pagination bounds rendered cards and clamps the last page",()=>{
  assert.deepEqual(sourceListPage(entries,99),{rows:[50,51,52],total:53,pages:3,page:3});
  assert.deepEqual(sourceListPage([],2),{rows:[],total:0,pages:1,page:1});
 });
+
+test("custom tags normalize and survive automatic tracking and backup",()=>{
+ const {normalizeTags}=require("../extension/core.js");
+ assert.deepEqual(normalizeTags(["  Fantasy ","fantasy","ＳＦ","Slow   Burn",""]),["Fantasy","SF","Slow Burn"]);
+ const l=editLibrary(seed(),{key,op:"tags",tags:["Fantasy","Favorites"]},2);
+ assert.deepEqual(mergeEntry(l[key],reading,3).tags,["Fantasy","Favorites"]);
+ assert.deepEqual(validateBackup({version:1,library:l})[key].tags,["Fantasy","Favorites"]);
+ assert.equal(l[key].updatedAt,1);
+ assert.deepEqual(l[key].chapters,seed()[key].chapters);
+});
+test("tag import preserves explicit local labels and intentional clears",()=>{
+ const tagged=editLibrary(seed(),{key,op:"tags",tags:["Imported"]},2);
+ assert.deepEqual(combineLibraries(seed(),tagged)[key].tags,["Imported"]);
+ const local=editLibrary(seed(),{key,op:"tags",tags:["Local"]},3);
+ assert.deepEqual(combineLibraries(local,tagged)[key].tags,["Local"]);
+ const cleared=editLibrary(local,{key,op:"tags",tags:[]},4);
+ assert.deepEqual(combineLibraries(cleared,tagged)[key].tags,[]);
+ assert.equal(Object.hasOwn(validateBackup({version:1,library:seed()})[key],"tags"),false);
+});
+test("invalid or oversized tags are rejected",()=>{
+ const {normalizeTags}=require("../extension/core.js");
+ for(const value of ["tag",[null],["x".repeat(33)],["a,b"],["a\u0000b"],Array.from({length:13},(_,i)=>"tag"+i)])assert.throws(()=>normalizeTags(value));
+ const l=seed();l[key].tags=["x".repeat(33)];
+ assert.throws(()=>validateBackup({version:1,library:l}),/Tags/);
+});
