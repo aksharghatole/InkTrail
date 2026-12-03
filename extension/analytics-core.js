@@ -27,6 +27,26 @@ function activitySummary(activity,today,goalMinutes=20){
  const calendar=Array.from({length:84},(_,i)=>{const day=dayOffset(today,i-83);return {day,seconds:seconds(day)}});
  return {today:seconds(today),week:sum(7),month:sum(30),total:Object.entries(activity).filter(([d])=>d<=today).reduce((n,[,v])=>n+v.seconds,0),activeDays:active.length,current,longest,goal:goalMinutes*60,calendar};
 }
+// Equal-length rolling periods use device-local calendar dates and include
+// zero-activity days. Historical goal hits use the currently selected goal.
+function periodInsights(activity,today,days=30,goalMinutes=20){
+ if(![7,30,90].includes(days))throw Error("Unsupported reading period");
+ const goal=goalMinutes*60;
+ const seconds=day=>activity[day]?.seconds||0;
+ const rows=Array.from({length:days},(_,i)=>{const day=dayOffset(today,i-days+1);return {day,seconds:seconds(day)}});
+ const total=rows.reduce((n,r)=>n+r.seconds,0);
+ const previous=Array.from({length:days},(_,i)=>seconds(dayOffset(today,-days-i))).reduce((n,v)=>n+v,0);
+ const best=rows.reduce((a,r)=>r.seconds>=a.seconds?r:a,{day:null,seconds:0});
+ const buckets=[];
+ // Seven-day bins anchored at the newest date, with a shorter oldest bin
+ // when necessary. Average per day makes bins of different lengths comparable.
+ for(let end=rows.length;end>0;end-=7){
+  const part=rows.slice(Math.max(0,end-7),end);
+  const sum=part.reduce((n,r)=>n+r.seconds,0);
+  buckets.unshift({start:part[0].day,end:part.at(-1).day,days:part.length,total:sum,average:sum/part.length});
+ }
+ return {days,total,previous,average:total/days,activeDays:rows.filter(r=>r.seconds>=60).length,goalDays:rows.filter(r=>r.seconds>=goal).length,best:best.seconds>0?best:null,buckets};
+}
 function topStories(activity,library,today){
  const sums=new Map();
  for(const [day,entry] of Object.entries(activity)){
@@ -41,4 +61,4 @@ function topStories(activity,library,today){
  }
  return [...sums.values()].sort((a,b)=>b.seconds-a.seconds||a.title.localeCompare(b.title)).slice(0,10);
 }
-if(typeof module!=="undefined")module.exports={localDay,dayOffset,recordActivity,activitySummary,topStories};
+if(typeof module!=="undefined")module.exports={localDay,dayOffset,recordActivity,activitySummary,periodInsights,topStories};

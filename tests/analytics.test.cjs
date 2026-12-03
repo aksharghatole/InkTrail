@@ -10,3 +10,29 @@ test("sub-minute days do not count as streaks",()=>assert.equal(activitySummary(
 test("calendar ends today and has 84 days",()=>{const s=activitySummary({},today,30);assert.equal(s.calendar.length,84);assert.equal(s.calendar.at(-1).day,today);assert.equal(s.goal,1800)});
 test("linked sources aggregate and deleted stories excluded",()=>{const a={[today]:{seconds:100,stories:{a:20,b:30,c:50}}},l={a:{title:"Moon",groupId:"g",groupTitle:"Moon"},b:{title:"Moon 2",groupId:"g",groupTitle:"Moon"}};assert.deepEqual(topStories(a,l,today),[{title:"Moon",seconds:50}])});
 test("older story activity excluded from ranking",()=>assert.deepEqual(topStories({[dayOffset(today,-30)]:{stories:{a:50}}},{a:{title:"Moon"}},today),[]));
+
+test("period insights compare equal calendar windows and include inactive days",()=>{
+ const {periodInsights}=require("../extension/analytics-core.js");
+ const a={[today]:{seconds:1800},[dayOffset(today,-2)]:{seconds:60},[dayOffset(today,-7)]:{seconds:600},[dayOffset(today,1)]:{seconds:9999}};
+ const p=periodInsights(a,today,7,20);
+ assert.equal(p.total,1860);assert.equal(p.previous,600);assert.equal(p.average,1860/7);
+ assert.equal(p.activeDays,2);assert.equal(p.goalDays,1);assert.deepEqual(p.best,{day:today,seconds:1800});
+ assert.equal(p.buckets.length,1);assert.equal(p.buckets[0].days,7);
+});
+test("weekly bins cover the selected period once including partial oldest bin",()=>{
+ const {periodInsights}=require("../extension/analytics-core.js");
+ const date="2026-01-03",a={};
+ for(let i=0;i<30;i++)a[dayOffset(date,-i)]={seconds:120};
+ const p=periodInsights(a,date,30,2);
+ assert.equal(p.buckets.length,5);assert.equal(p.buckets[0].days,2);
+ assert.equal(p.buckets[0].start,dayOffset(date,-29));assert.equal(p.buckets.at(-1).end,date);
+ assert.equal(p.buckets.reduce((n,r)=>n+r.total,0),p.total);
+ assert.ok(p.buckets.every(r=>r.average===120));assert.equal(p.goalDays,30);
+});
+test("empty trends and invalid periods are handled safely",()=>{
+ const {periodInsights}=require("../extension/analytics-core.js");
+ const p=periodInsights({},today,90);
+ assert.equal(p.best,null);assert.equal(p.total,0);assert.equal(p.buckets.length,13);
+ assert.equal(p.buckets.reduce((n,r)=>n+r.days,0),90);
+ assert.throws(()=>periodInsights({},today,365),/period/);
+});
