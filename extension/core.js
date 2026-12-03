@@ -112,6 +112,12 @@ function mergeEntry(old,r,now){
 
 
 // History navigation never alters the chapter data or bulk action scope.
+function sourceListPage(entries,requested=1){
+ const pages=Math.max(1,Math.ceil(entries.length/25));
+ const page=Math.max(1,Math.min(pages,Number.isSafeInteger(requested)?requested:1));
+ return {rows:entries.slice((page-1)*25,page*25),total:entries.length,pages,page};
+}
+
 function chapterHistoryPage(chapters,options={}){
  const q=String(options.query||"").trim().normalize("NFKC");
  const status=options.status,sort=options.sort;
@@ -471,4 +477,4 @@ function cleanCatalog(input){
  return out;
 }
 
-if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,chapterHistoryPage,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
+if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,sourceListPage,chapterHistoryPage,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
