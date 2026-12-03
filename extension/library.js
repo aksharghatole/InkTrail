@@ -85,7 +85,13 @@ function render(){
  const all=Object.values(library).sort(compare), groups=groupedLibrary(library), chapters=groups.flatMap(g=>g.chapters);
  $("stats").replaceChildren(...[["Stories",groups.length],["Sources",all.length],["Unique chapters",chapters.length],["Chapters read",chapters.filter(c=>c.completed).length],["Active reading",formatReadingTime(all.flatMap(s=>Object.values(s.chapters)).reduce((n,c)=>n+(c.readingSeconds||0),0))]].map(([label,count])=>{const n=node("div",undefined,"stat");n.append(node("strong",count),node("span",label));return n}));
  const q=$("search").value.trim().toLowerCase(),filter=$("filter").value;
- const entries=all.filter(s=>(s.title.toLowerCase().includes(q)||(s.groupTitle||"").toLowerCase().includes(q)||new URL(s.origin).hostname.toLowerCase().includes(q))&&(!filter||(s.status||"reading")===filter));
+ const tagSelect=$("tagFilter"),selectedTag=tagSelect.value,tagOptions=new Map();
+ for(const s of all)for(const label of s.tags||[])if(!tagOptions.has(label.toLowerCase()))tagOptions.set(label.toLowerCase(),label);
+ const tagOption=node("option","All tags");tagOption.value="";tagSelect.replaceChildren(tagOption);
+ for(const [value,label] of [...tagOptions].sort((a,b)=>a[1].localeCompare(b[1]))){const o=node("option",label);o.value=value;tagSelect.append(o)}
+ tagSelect.value=tagOptions.has(selectedTag)?selectedTag:"";
+ const tag=tagSelect.value;
+ const entries=all.filter(s=>(s.title.toLowerCase().includes(q)||(s.groupTitle||"").toLowerCase().includes(q)||new URL(s.origin).hostname.toLowerCase().includes(q)||(s.tags||[]).some(t=>t.toLowerCase().includes(q)))&&(!filter||(s.status||"reading")===filter)&&(!tag||(s.tags||[]).some(t=>t.toLowerCase()===tag)));
  const page=sourceListPage(entries,sourcePage);sourcePage=page.page;
  const visible=new Set(page.rows.map(s=>s.key));
  $("sourcePrev").disabled=busy||page.page<=1;$("sourceNext").disabled=busy||page.page>=page.pages;
@@ -126,6 +132,13 @@ function render(){
   const linking=node("div",undefined,"actions link-controls");
   if(s.groupId)linking.append(node("small","Linked to: "+s.groupTitle),button("Unlink source",()=>edit(s.key,"unlink")));
   article.append(linking);
+  const tags=node("div",undefined,"actions link-controls"),tagField=node("input");
+  const tagDraft=draftField(tagField,["tags",s.key],(s.tags||[]).join(", "));
+  tagField.setAttribute("aria-label","Tags for "+s.title);tagField.placeholder="Tags, separated by commas";tagField.maxLength=512;tagField.disabled=busy;
+  tags.append(node("small","Tags:"),tagField,button("Save tags",()=>{
+   try{const labels=normalizeTags(tagField.value.split(","));edit(s.key,"tags",{tags:labels},[tagDraft])}catch(e){$("notice").textContent=e.message}
+  }));
+  article.append(tags);
   if(all.some(t=>t.key!==s.key&&!(s.groupId&&t.groupId===s.groupId))){
    article.append(lazyDetails("Link another reading source",s.key,linkOpened,body=>{
     const candidates=all.filter(t=>t.key!==s.key&&!(s.groupId&&t.groupId===s.groupId)).sort((a,b)=>Number(titleIdentity(b.title)===titleIdentity(s.title))-Number(titleIdentity(a.title)===titleIdentity(s.title))||a.title.localeCompare(b.title));
@@ -202,9 +215,9 @@ function render(){
  }
 }
 function resetSourcePage(){sourcePage=1;render()}
-$("search").oninput=resetSourcePage;$("filter").onchange=resetSourcePage;$("sort").onchange=resetSourcePage;
+$("search").oninput=resetSourcePage;$("filter").onchange=resetSourcePage;$("tagFilter").onchange=resetSourcePage;$("sort").onchange=resetSourcePage;
 $("sourcePrev").onclick=()=>{sourcePage--;render()};$("sourceNext").onclick=()=>{sourcePage++;render()};
-$("resetFilters").onclick=()=>{$("search").value="";$("filter").value="";$("sort").value="recent";resetSourcePage()};
+$("resetFilters").onclick=()=>{$("search").value="";$("filter").value="";$("tagFilter").value="";$("sort").value="recent";resetSourcePage()};
 $("export").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,library},null,2)],{type:"application/json"}));const a=node("a");a.href=url;a.download="inktrail-library.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $("import").onclick=()=>$("file").click();
 $("file").onchange=async()=>{const file=$("file").files[0];$("file").value="";if(!file)return;if(file.size>10*1024*1024){$("notice").textContent="Backup exceeds 10 MB.";return}try{const data=JSON.parse(await file.text());if(confirm("Merge this backup into your library? Existing series are retained."))await send({type:"libraryImport",data})}catch(e){$("notice").textContent="Invalid backup: "+e.message}};
