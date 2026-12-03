@@ -161,6 +161,10 @@ function editLibrary(library,action,now){
   const catalog={...cleanCatalog(s.catalog),[action.provider]:catalogReference(action.provider,action.input,action.progress)};
   next[key]={...s,catalog};return next;
  }
+ if(action.op==="favorite"){
+  if(typeof action.favorite!=="boolean")throw Error("Invalid favorite setting");
+  next[key]={...s,favorite:action.favorite};return next;
+ }
  if(action.op==="tags"){
   next[key]={...s,tags:normalizeTags(action.tags)};return next;
  }
@@ -234,7 +238,8 @@ function validateBackup(data){
    if(parsed.origin===s.origin&&!parsed.username&&!parsed.password&&Object.hasOwn(chapters,chapter))corrections[canonicalReaderUrl(parsed)]=chapter;
   }
   const group=typeof s.groupId==="string"&&s.groupId.startsWith("linked:")&&s.groupId.length<=2048&&typeof s.groupTitle==="string"&&s.groupTitle.trim()&&s.groupTitle.length<=180?{groupId:s.groupId,groupTitle:s.groupTitle.trim()}:{};
-  safe[key]={...group,...(Object.hasOwn(s,"tags")?{tags:normalizeTags(s.tags)}:{}),catalog:cleanCatalog(s.catalog),key,title:s.title,origin:s.origin,chapters,lastChapter:s.lastChapter,updatedAt:s.updatedAt,corrections,status:["reading","completed","paused","planned","dropped"].includes(s.status)?s.status:"reading"};
+  if(Object.hasOwn(s,"favorite")&&typeof s.favorite!=="boolean")throw Error("Invalid favorite setting");
+  safe[key]={...group,...(Object.hasOwn(s,"favorite")?{favorite:s.favorite}:{}),...(Object.hasOwn(s,"tags")?{tags:normalizeTags(s.tags)}:{}),catalog:cleanCatalog(s.catalog),key,title:s.title,origin:s.origin,chapters,lastChapter:s.lastChapter,updatedAt:s.updatedAt,corrections,status:["reading","completed","paused","planned","dropped"].includes(s.status)?s.status:"reading"};
  }
  return safe;
 }
@@ -252,7 +257,7 @@ function combineLibraries(current, incoming){
    chapters[id]={...latest,...(prev.url===c.url&&(prev.manual===true||c.manual===true)?{manual:true}:{}),readingSeconds:Math.max(prev.readingSeconds||0,c.readingSeconds||0),progress:Math.max(prev.progress,c.progress),completed:typeof manual==="boolean"?manual:prev.completed||c.completed,...(typeof manual==="boolean"?{manualCompletion:manual}:{})};
   }
   const latest=s.updatedAt>old.updatedAt?s:old;
-  result[key]={...latest,...(Object.hasOwn(old,"tags")?{tags:old.tags}:Object.hasOwn(s,"tags")?{tags:s.tags}:{}),catalog:{...cleanCatalog(s.catalog),...cleanCatalog(old.catalog)},...(old.groupId?{groupId:old.groupId,groupTitle:old.groupTitle}:s.groupId?{groupId:s.groupId,groupTitle:s.groupTitle}:{}),chapters,corrections:{...s.corrections,...old.corrections}};
+  result[key]={...latest,...(Object.hasOwn(old,"favorite")?{favorite:old.favorite}:Object.hasOwn(s,"favorite")?{favorite:s.favorite}:{}),...(Object.hasOwn(old,"tags")?{tags:old.tags}:Object.hasOwn(s,"tags")?{tags:s.tags}:{}),catalog:{...cleanCatalog(s.catalog),...cleanCatalog(old.catalog)},...(old.groupId?{groupId:old.groupId,groupTitle:old.groupTitle}:s.groupId?{groupId:s.groupId,groupTitle:s.groupTitle}:{}),chapters,corrections:{...s.corrections,...old.corrections}};
  }
  return result;
 }

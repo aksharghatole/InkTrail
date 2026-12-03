@@ -118,3 +118,26 @@ test("invalid or oversized tags are rejected",()=>{
  const l=seed();l[key].tags=["x".repeat(33)];
  assert.throws(()=>validateBackup({version:1,library:l}),/Tags/);
 });
+
+test("favorites are explicit source-local preferences, not reading events",()=>{
+ const l=seed(),other={...reading,title:"Another Moon"},otherKey=keyFor(other);
+ l[otherKey]=mergeEntry(null,other,2);
+ const linked=editLibrary(l,{key,op:"link",target:otherKey},3);
+ const result=editLibrary(linked,{key,op:"favorite",favorite:true},4);
+ assert.equal(result[key].favorite,true);
+ assert.equal(result[key].updatedAt,linked[key].updatedAt);
+ assert.deepEqual(result[key].chapters,linked[key].chapters);
+ assert.deepEqual(result[otherKey],linked[otherKey]);
+ assert.equal(mergeEntry(result[key],reading,5).favorite,true);
+ assert.equal(validateBackup({version:1,library:result})[key].favorite,true);
+});
+test("backup merge retains local favorite removal and imports new preferences",()=>{
+ const marked=editLibrary(seed(),{key,op:"favorite",favorite:true},2);
+ const cleared=editLibrary(marked,{key,op:"favorite",favorite:false},3);
+ assert.equal(combineLibraries(seed(),marked)[key].favorite,true);
+ assert.equal(combineLibraries(cleared,marked)[key].favorite,false);
+ assert.equal(Object.hasOwn(validateBackup({version:1,library:seed()})[key],"favorite"),false);
+ assert.throws(()=>editLibrary(seed(),{key,op:"favorite",favorite:"true"},3),/favorite/);
+ const bad=seed();bad[key].favorite=1;
+ assert.throws(()=>validateBackup({version:1,library:bad}),/favorite/);
+});
