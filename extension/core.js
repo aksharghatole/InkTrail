@@ -342,6 +342,25 @@ function groupedLibrary(library){
 }
 
 
+// Offer the last opened, unfinished chapter per active story. Linked chapter
+// completion is shared in the story view, but resume URLs remain source-specific.
+function continueReading(groups){
+ const candidates=[];
+ for(const group of groups){
+  const completed=new Set(group.chapters.filter(c=>c.completed).map(c=>c.chapter));
+  const active=group.sources.filter(s=>(s.status||"reading")==="reading")
+   .map(s=>({source:s,chapter:s.chapters[s.lastChapter]}))
+   .filter(r=>r.chapter)
+   .sort((a,b)=>b.chapter.updatedAt-a.chapter.updatedAt||b.source.updatedAt-a.source.updatedAt||a.source.key.localeCompare(b.source.key));
+  const latest=active[0];
+  if(!latest||latest.chapter.completed||completed.has(latest.chapter.chapter))continue;
+  const {source,chapter}=latest;
+  if(!(chapter.progress>0||chapter.readingSeconds>0||chapter.position?.top>0||chapter.page?.current>1))continue;
+  candidates.push({id:group.id,title:group.title,sourceTitle:source.title,origin:source.origin,key:source.key,chapter});
+ }
+ return candidates.sort((a,b)=>b.chapter.updatedAt-a.chapter.updatedAt||a.title.localeCompare(b.title)||a.key.localeCompare(b.key)).slice(0,8);
+}
+
 function cleanPosition(p){
  if(!p||!Number.isFinite(p.top)||!Number.isFinite(p.range)||p.top<0||p.range<0||p.range>1e8||p.top>p.range+2)return undefined;
  return {top:Math.min(p.range,Math.round(p.top)),range:Math.round(p.range)};
@@ -502,4 +521,4 @@ function cleanCatalog(input){
  return out;
 }
 
-if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,normalizeTags,sourceListPage,chapterHistoryPage,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
+if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,normalizeTags,sourceListPage,chapterHistoryPage,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,continueReading,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};

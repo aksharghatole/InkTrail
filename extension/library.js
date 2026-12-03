@@ -78,12 +78,25 @@ function renderDuplicates(){
   card.append(actions);list.append(card);
  }
 }
+function renderContinue(groups){
+ const list=$("continueList"),items=continueReading(groups);
+ list.replaceChildren();
+ if(!items.length){list.append(node("p","No unfinished active stories to resume.","empty"));return}
+ for(const item of items){
+  const card=node("div",undefined,"continue-card"),c=item.chapter;
+  card.append(node("strong",item.title),node("small",new URL(item.origin).hostname+" · Chapter "+c.chapter),node("small",progressLabel(c)+" · "+formatReadingTime(c.readingSeconds)+" active"));
+  const bar=node("progress");bar.max=100;bar.value=c.progress;bar.setAttribute("aria-label","Resume progress for "+item.title);
+  const resume=link(c.url,"Continue chapter "+c.chapter);resume.setAttribute("aria-label","Continue "+item.title+" chapter "+c.chapter);
+  card.append(bar,resume);list.append(card);
+ }
+}
 function render(){
  renderDuplicates();
  const sort=$("sort").value, unread=s=>Object.values(s.chapters).filter(c=>!c.completed).length;
  const compare=(a,b)=>sort==="title"?a.title.localeCompare(b.title):sort==="unread"?unread(b)-unread(a)||b.updatedAt-a.updatedAt:sort==="favorites"?Number(b.favorite===true)-Number(a.favorite===true)||b.updatedAt-a.updatedAt:b.updatedAt-a.updatedAt;
  const all=Object.values(library).sort(compare), groups=groupedLibrary(library), chapters=groups.flatMap(g=>g.chapters);
  $("stats").replaceChildren(...[["Stories",groups.length],["Sources",all.length],["Favorites",all.filter(s=>s.favorite===true).length],["Unique chapters",chapters.length],["Chapters read",chapters.filter(c=>c.completed).length],["Active reading",formatReadingTime(all.flatMap(s=>Object.values(s.chapters)).reduce((n,c)=>n+(c.readingSeconds||0),0))]].map(([label,count])=>{const n=node("div",undefined,"stat");n.append(node("strong",count),node("span",label));return n}));
+ renderContinue(groups);
  const q=$("search").value.trim().toLowerCase(),filter=$("filter").value;
  const tagSelect=$("tagFilter"),selectedTag=tagSelect.value,tagOptions=new Map();
  for(const s of all)for(const label of s.tags||[])if(!tagOptions.has(label.toLowerCase()))tagOptions.set(label.toLowerCase(),label);
