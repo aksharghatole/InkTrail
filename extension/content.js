@@ -77,6 +77,9 @@
   try{
    const now=performance.now(),eligible=document.visibilityState==="visible"&&document.hasFocus()&&now-lastActivity<120000;
    const delta=sessionDelta(lastTime,now,eligible&&active);lastTime=now;active=eligible;
+   // An unfocused or suspended tab cannot accumulate near-end dwell.
+   // Require new trusted downward movement after any timing interruption.
+   if(!eligible||delta===0){endReachedAt=null;inputUntil=0;}
    if(!eligible)return;
    if(lookupUrl!==location.href||now-lookupAt>=15000){
     const requested=location.href;
@@ -137,7 +140,8 @@
    if(result?.ok){lastSaved=signature;pending=0;}
   }catch{}finally{busy=false;}
  }
- document.addEventListener("visibilitychange",()=>{active=false;lastTime=performance.now()});
- addEventListener("blur",()=>{active=false;lastTime=performance.now()});
+ function interrupt(){active=false;lastTime=performance.now();endReachedAt=null;inputUntil=0}
+ document.addEventListener("visibilitychange",interrupt);
+ addEventListener("blur",interrupt);
  setInterval(tick,2000);tick();
 })();
