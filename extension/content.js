@@ -33,7 +33,7 @@
   if(target!==rootElement()&&!path.includes(target))return false;
   for(const el of path){
    if(el===target||el===rootElement())break;
-   if(scrollable(el))return false;
+   if(scrollable(el)||el?.matches?.("input,textarea,select,button,[contenteditable]:not([contenteditable=false]),[role=textbox],aside,nav,.comments,.sidebar,[role=complementary],[role=navigation]"))return false;
   }
   return true;
  }
