@@ -18,6 +18,12 @@ function renderPeriod(today=localDay(Date.now())){
  }));
 }
 $("period").onchange=()=>renderPeriod();
+$("exportActivity").onclick=()=>{
+ const today=localDay(Date.now()),days=Number($("period").value);
+ const url=URL.createObjectURL(new Blob([activityCsv(activity,today,days,goal)],{type:"text/csv;charset=utf-8"}));
+ const a=el("a");a.href=url;a.download="inktrail-reading-"+days+"days-"+today+".csv";
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 function render(){
  const today=localDay(Date.now()),s=activitySummary(activity,today,goal);
  $("stats").replaceChildren(...[["Today",duration(s.today)],["Last 7 days",duration(s.week)],["Last 30 days",duration(s.month)],["Recorded activity",duration(s.total)],["Current streak",s.current+" days"],["Longest streak",s.longest+" days"],["Active days",s.activeDays]].map(([label,value])=>{const n=el("div",undefined,"stat");n.append(el("strong",value),el("span",label));return n}));

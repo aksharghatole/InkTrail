@@ -36,3 +36,14 @@ test("empty trends and invalid periods are handled safely",()=>{
  assert.equal(p.buckets.reduce((n,r)=>n+r.days,0),90);
  assert.throws(()=>periodInsights({},today,365),/period/);
 });
+
+test("activity CSV exports selected dates including inactive days without private story details",()=>{
+ const {activityCsv}=require("../extension/analytics-core.js");
+ const date="2026-01-03",csv=activityCsv({[date]:{seconds:120,stories:{"private story":120}},"2026-01-04":{seconds:900}},date,7,2);
+ const rows=csv.trim().split("\r\n");
+ assert.equal(rows.length,8);
+ assert.equal(rows[1],"2025-12-28,0,0.00,0,0");
+ assert.equal(rows.at(-1),"2026-01-03,120,2.00,1,1");
+ assert.ok(!csv.includes("private story"));
+ assert.throws(()=>activityCsv({},date,8,2),/period/);
+});
