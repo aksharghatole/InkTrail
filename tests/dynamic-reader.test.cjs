@@ -5,12 +5,12 @@ function pane(top=0,range=1600){
  return {nodeType:1,clientHeight:400,scrollHeight:400+range,scrollTop:top,closest:()=>null,contains:()=>false,querySelectorAll:()=>[{},{}],scrollTo({top}){this.scrollTop=top}};
 }
 async function fixture(initial=[pane(200)]){
- let now=0,tick,candidates=initial,title="Moon Chapter 12";
+ let now=0,tick,candidates=initial,title="Moon Chapter 12",focused=true;
  const writes=[],events={};
  const root={scrollHeight:3000,scrollTop:0,append(){}};
  const location={href:"https://manga.example.org/manga/moon/chapter-12"};
- const document={get title(){return title},visibilityState:"visible",hasFocus:()=>true,scrollingElement:root,documentElement:root,
- querySelectorAll(selector){return selector===".reader,.reading-content,[data-reader],main,article"?candidates:[]},addEventListener(){}};
+ const document={get title(){return title},visibilityState:"visible",hasFocus:()=>focused,scrollingElement:root,documentElement:root,
+ querySelectorAll(selector){return selector===".reader,.reading-content,[data-reader],main,article"?candidates:[]},addEventListener:(name,fn)=>events[name]=fn};
  const context={...core,document,location,performance:{now:()=>now},innerHeight:1000,getComputedStyle:()=>({overflowY:"auto"}),window:{scrollTo({top}){root.scrollTop=top}},addEventListener:(name,fn)=>events[name]=fn,setInterval:fn=>tick=fn,chrome:{runtime:{sendMessage:async msg=>{
   if(msg.type==="manualLookup"||msg.type==="resumeLookup")return {ok:true};
   if(msg.type==="reading"){writes.push(msg.reading);return {ok:true};}
@@ -18,7 +18,7 @@ async function fixture(initial=[pane(200)]){
  }}}};
  vm.runInNewContext(source,context);
  await new Promise(resolve=>setImmediate(resolve));
- return {writes,root,setCandidates(value){candidates=value},navigate(chapter){location.href="https://manga.example.org/manga/moon/chapter-"+chapter;title="Moon Chapter "+chapter},
+ return {writes,root,blur(){focused=false;events.blur()},focus(){focused=true},hide(){document.visibilityState="hidden";events.visibilitychange()},show(){document.visibilityState="visible";events.visibilitychange()},async suspend(seconds){now+=seconds*1000;await tick()},setCandidates(value){candidates=value},navigate(chapter){location.href="https://manga.example.org/manga/moon/chapter-"+chapter;title="Moon Chapter "+chapter},
  scroll(el,top,trusted=true){events.wheel({isTrusted:trusted,composedPath:()=>[el,root]});el.scrollTop=top},
  async advance(seconds){for(let i=0;i<seconds;i+=2){now+=2000;await tick();}}};
 }
@@ -84,5 +84,31 @@ test("lazy-loading expansion invalidates earlier end evidence",async()=>{
  assert.equal(f.writes.at(-1).completed,false);
  f.scroll(reader,2200);await f.advance(2);
  f.scroll(reader,2400);await f.advance(8);
+ assert.equal(f.writes.at(-1).completed,true);
+});
+
+test("background time after near-end arrival cannot complete a chapter",async()=>{
+ const reader=pane(),f=await fixture([reader]);await f.advance(30);
+ f.scroll(reader,1500);await f.advance(2);
+ assert.equal(f.writes.at(-1).completed,false);
+ f.blur();await f.advance(20);f.focus();await f.advance(12);
+ assert.equal(f.writes.at(-1).completed,false);
+ f.scroll(reader,1600);await f.advance(2);await f.advance(6);
+ assert.equal(f.writes.at(-1).completed,true);
+});
+test("visibility interruption clears near-end evidence even between ticks",async()=>{
+ const reader=pane(),f=await fixture([reader]);await f.advance(30);
+ f.scroll(reader,1500);await f.advance(2);
+ f.hide();f.show();await f.advance(12);
+ assert.equal(f.writes.at(-1).completed,false);
+ f.scroll(reader,1600);await f.advance(8);
+ assert.equal(f.writes.at(-1).completed,true);
+});
+test("suspended timer gap cannot satisfy the end-of-chapter dwell",async()=>{
+ const reader=pane(),f=await fixture([reader]);await f.advance(30);
+ f.scroll(reader,1500);await f.advance(2);
+ await f.suspend(20);await f.advance(12);
+ assert.equal(f.writes.at(-1).completed,false);
+ f.scroll(reader,1600);await f.advance(8);
  assert.equal(f.writes.at(-1).completed,true);
 });
