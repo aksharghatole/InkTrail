@@ -112,6 +112,10 @@ function mergeEntry(old,r,now){
 
 
 // History navigation never alters the chapter data or bulk action scope.
+function knownUnreadCount(source,group){
+ const read=new Set(group.chapters.filter(c=>c.completed).map(c=>c.chapter));
+ return Object.keys(source.chapters).filter(chapter=>!read.has(chapter)).length;
+}
 function sourceListPage(entries,requested=1){
  const pages=Math.max(1,Math.ceil(entries.length/25));
  const page=Math.max(1,Math.min(pages,Number.isSafeInteger(requested)?requested:1));
@@ -521,4 +525,4 @@ function cleanCatalog(input){
  return out;
 }
 
-if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,normalizeTags,sourceListPage,chapterHistoryPage,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,continueReading,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
+if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,normalizeTags,knownUnreadCount,sourceListPage,chapterHistoryPage,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,continueReading,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
