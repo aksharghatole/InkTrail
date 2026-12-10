@@ -18,7 +18,7 @@ async function fixture(initial=[pane(200)]){
  }}}};
  vm.runInNewContext(source,context);
  await new Promise(resolve=>setImmediate(resolve));
- return {writes,root,blur(){focused=false;events.blur()},focus(){focused=true},hide(){document.visibilityState="hidden";events.visibilitychange()},show(){document.visibilityState="visible";events.visibilitychange()},async suspend(seconds){now+=seconds*1000;await tick()},setCandidates(value){candidates=value},navigate(chapter){location.href="https://manga.example.org/manga/moon/chapter-"+chapter;title="Moon Chapter "+chapter},
+ return {writes,root,keyInput(el,container,key){events.keydown({isTrusted:true,key,composedPath:()=>[el,container,root]})},blur(){focused=false;events.blur()},focus(){focused=true},hide(){document.visibilityState="hidden";events.visibilitychange()},show(){document.visibilityState="visible";events.visibilitychange()},async suspend(seconds){now+=seconds*1000;await tick()},setCandidates(value){candidates=value},navigate(chapter){location.href="https://manga.example.org/manga/moon/chapter-"+chapter;title="Moon Chapter "+chapter},
  scroll(el,top,trusted=true){events.wheel({isTrusted:trusted,composedPath:()=>[el,root]});el.scrollTop=top},
  async advance(seconds){for(let i=0;i<seconds;i+=2){now+=2000;await tick();}}};
 }
@@ -110,5 +110,24 @@ test("suspended timer gap cannot satisfy the end-of-chapter dwell",async()=>{
  await f.suspend(20);await f.advance(12);
  assert.equal(f.writes.at(-1).completed,false);
  f.scroll(reader,1600);await f.advance(8);
+ assert.equal(f.writes.at(-1).completed,true);
+});
+
+test("typing in a reader form cannot authorize automatic completion",async()=>{
+ const reader=pane(),f=await fixture([reader]);await f.advance(30);
+ const field={matches:()=>true};
+ f.keyInput(field,reader,"End");reader.scrollTop=1500;
+ await f.advance(10);
+ assert.equal(f.writes.at(-1).completed,false);
+ f.scroll(reader,1600);await f.advance(8);
+ assert.equal(f.writes.at(-1).completed,true);
+});
+test("sidebar input cannot authorize root reader completion",async()=>{
+ const f=await fixture([]);await f.advance(30);
+ const sidebar={matches:()=>true};
+ f.keyInput(sidebar,f.root,"End");f.root.scrollTop=1900;
+ await f.advance(10);
+ assert.equal(f.writes.at(-1).completed,false);
+ f.scroll(f.root,2000);await f.advance(8);
  assert.equal(f.writes.at(-1).completed,true);
 });
