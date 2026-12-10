@@ -119,13 +119,19 @@ function render(){
  const compare=(a,b)=>sort==="title"?a.title.localeCompare(b.title):sort==="unread"?unread(b)-unread(a)||b.updatedAt-a.updatedAt:sort==="oldest"?a.updatedAt-b.updatedAt||a.title.localeCompare(b.title):sort==="favorites"?Number(b.favorite===true)-Number(a.favorite===true)||b.updatedAt-a.updatedAt:b.updatedAt-a.updatedAt;
  const all=[...derivedSources].sort(compare);
  const q=$("search").value.trim().toLowerCase(),filter=$("filter").value;
+ const website=$("websiteFilter"),selectedWebsite=website.value;
+ const sites=[...new Set(all.map(s=>new URL(s.origin).hostname))].sort();
+ const defaultSite=node("option","All websites");defaultSite.value="";
+ website.replaceChildren(defaultSite);
+ for(const site of sites){const option=node("option",site);option.value=site;website.append(option)}
+ website.value=sites.includes(selectedWebsite)?selectedWebsite:"";
  const tagSelect=$("tagFilter"),selectedTag=tagSelect.value,tagOptions=new Map();
  for(const s of all)for(const label of s.tags||[])if(!tagOptions.has(label.toLowerCase()))tagOptions.set(label.toLowerCase(),label);
  const tagOption=node("option","All tags");tagOption.value="";tagSelect.replaceChildren(tagOption);
  for(const [value,label] of [...tagOptions].sort((a,b)=>a[1].localeCompare(b[1]))){const o=node("option",label);o.value=value;tagSelect.append(o)}
  tagSelect.value=tagOptions.has(selectedTag)?selectedTag:"";
  const backlogOnly=$("backlogFilter").value==="unread",tag=tagSelect.value,favoriteOnly=$("favoriteFilter").value==="favorites";
- const entries=all.filter(s=>(s.title.toLowerCase().includes(q)||(s.groupTitle||"").toLowerCase().includes(q)||new URL(s.origin).hostname.toLowerCase().includes(q)||(s.tags||[]).some(t=>t.toLowerCase().includes(q)))&&(!filter||(s.status||"reading")===filter)&&(!tag||(s.tags||[]).some(t=>t.toLowerCase()===tag))&&(!favoriteOnly||s.favorite===true)&&(!backlogOnly||unread(s)>0));
+ const entries=all.filter(s=>(s.title.toLowerCase().includes(q)||(s.groupTitle||"").toLowerCase().includes(q)||new URL(s.origin).hostname.toLowerCase().includes(q)||(s.tags||[]).some(t=>t.toLowerCase().includes(q)))&&(!filter||(s.status||"reading")===filter)&&(!tag||(s.tags||[]).some(t=>t.toLowerCase()===tag))&&(!favoriteOnly||s.favorite===true)&&(!backlogOnly||unread(s)>0)&&(!website.value||new URL(s.origin).hostname===website.value));
  const page=sourceListPage(entries,sourcePage);sourcePage=page.page;
  const visible=new Set(page.rows.map(s=>s.key));
  $("sourcePrev").disabled=busy||page.page<=1;$("sourceNext").disabled=busy||page.page>=page.pages;
@@ -252,9 +258,9 @@ function render(){
 }
 $("duplicates").ontoggle=renderDuplicates;
 function resetSourcePage(){sourcePage=1;render()}
-$("search").oninput=resetSourcePage;$("filter").onchange=resetSourcePage;$("tagFilter").onchange=resetSourcePage;$("favoriteFilter").onchange=resetSourcePage;$("sort").onchange=resetSourcePage;$("backlogFilter").onchange=resetSourcePage;
+$("search").oninput=resetSourcePage;$("filter").onchange=resetSourcePage;$("tagFilter").onchange=resetSourcePage;$("favoriteFilter").onchange=resetSourcePage;$("sort").onchange=resetSourcePage;$("backlogFilter").onchange=resetSourcePage;$("websiteFilter").onchange=resetSourcePage;
 $("sourcePrev").onclick=()=>{sourcePage--;render()};$("sourceNext").onclick=()=>{sourcePage++;render()};
-$("resetFilters").onclick=()=>{$("search").value="";$("filter").value="";$("tagFilter").value="";$("favoriteFilter").value="";$("sort").value="recent";$("backlogFilter").value="";resetSourcePage()};
+$("resetFilters").onclick=()=>{$("search").value="";$("filter").value="";$("tagFilter").value="";$("favoriteFilter").value="";$("sort").value="recent";$("backlogFilter").value="";$("websiteFilter").value="";resetSourcePage()};
 $("export").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,library},null,2)],{type:"application/json"}));const a=node("a");a.href=url;a.download="inktrail-library.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $("import").onclick=()=>$("file").click();
 $("file").onchange=async()=>{const file=$("file").files[0];$("file").value="";if(!file)return;if(file.size>10*1024*1024){$("notice").textContent="Backup exceeds 10 MB.";return}try{const data=JSON.parse(await file.text());if(confirm("Merge this backup into your library? Existing series are retained."))await send({type:"libraryImport",data})}catch(e){$("notice").textContent="Invalid backup: "+e.message}};
