@@ -257,6 +257,12 @@ function render(){
  }
 }
 $("duplicates").ontoggle=renderDuplicates;
+// Keep dashboard visibility for this browser tab without changing library data.
+try{
+ const saved=sessionStorage.getItem("inktrail-dashboard-open");
+ if(saved!==null)$("readingDashboard").open=saved==="true";
+}catch{}
+$("readingDashboard").ontoggle=()=>{try{sessionStorage.setItem("inktrail-dashboard-open",String($("readingDashboard").open))}catch{}};
 function resetSourcePage(){sourcePage=1;render()}
 $("search").oninput=resetSourcePage;$("filter").onchange=resetSourcePage;$("tagFilter").onchange=resetSourcePage;$("favoriteFilter").onchange=resetSourcePage;$("sort").onchange=resetSourcePage;$("backlogFilter").onchange=resetSourcePage;$("websiteFilter").onchange=resetSourcePage;
 $("sourcePrev").onclick=()=>{sourcePage--;render()};$("sourceNext").onclick=()=>{sourcePage++;render()};
