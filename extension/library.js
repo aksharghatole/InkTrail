@@ -103,16 +103,21 @@ function renderContinue(groups){
   card.append(bar,resume);list.append(card);
  }
 }
+let derivedLibrary=null,derivedGroups=[],derivedCounts=new Map(),derivedSources=[];
 function render(){
  renderDuplicates();
- const sort=$("sort").value,groups=groupedLibrary(library),counts=new Map();
- for(const g of groups)for(const s of g.sources)counts.set(s.key,knownUnreadCount(s,g));
- const unread=s=>counts.get(s.key)||0;
+ if(derivedLibrary!==library){
+  derivedGroups=groupedLibrary(library);derivedCounts=new Map();derivedSources=Object.values(library);
+  for(const g of derivedGroups)for(const source of g.sources)derivedCounts.set(source.key,knownUnreadCount(source,g));
+  const groups=derivedGroups,all=derivedSources,chapters=groups.flatMap(g=>g.chapters);
+  $("stats").replaceChildren(...[["Stories",groups.length],["Sources",all.length],["Favorites",all.filter(s=>s.favorite===true).length],["Unique chapters",chapters.length],["Chapters read",chapters.filter(c=>c.completed).length],["Active reading",formatReadingTime(all.flatMap(s=>Object.values(s.chapters)).reduce((n,c)=>n+(c.readingSeconds||0),0))]].map(([label,count])=>{const n=node("div",undefined,"stat");n.append(node("strong",count),node("span",label));return n}));
+  renderContinue(groups);
+  renderQueue(groups);
+  derivedLibrary=library;
+ }
+ const sort=$("sort").value,groups=derivedGroups,unread=s=>derivedCounts.get(s.key)||0;
  const compare=(a,b)=>sort==="title"?a.title.localeCompare(b.title):sort==="unread"?unread(b)-unread(a)||b.updatedAt-a.updatedAt:sort==="oldest"?a.updatedAt-b.updatedAt||a.title.localeCompare(b.title):sort==="favorites"?Number(b.favorite===true)-Number(a.favorite===true)||b.updatedAt-a.updatedAt:b.updatedAt-a.updatedAt;
- const all=Object.values(library).sort(compare), chapters=groups.flatMap(g=>g.chapters);
- $("stats").replaceChildren(...[["Stories",groups.length],["Sources",all.length],["Favorites",all.filter(s=>s.favorite===true).length],["Unique chapters",chapters.length],["Chapters read",chapters.filter(c=>c.completed).length],["Active reading",formatReadingTime(all.flatMap(s=>Object.values(s.chapters)).reduce((n,c)=>n+(c.readingSeconds||0),0))]].map(([label,count])=>{const n=node("div",undefined,"stat");n.append(node("strong",count),node("span",label));return n}));
- renderContinue(groups);
- renderQueue(groups);
+ const all=[...derivedSources].sort(compare);
  const q=$("search").value.trim().toLowerCase(),filter=$("filter").value;
  const tagSelect=$("tagFilter"),selectedTag=tagSelect.value,tagOptions=new Map();
  for(const s of all)for(const label of s.tags||[])if(!tagOptions.has(label.toLowerCase()))tagOptions.set(label.toLowerCase(),label);
