@@ -61,4 +61,10 @@ function topStories(activity,library,today){
  }
  return [...sums.values()].sort((a,b)=>b.seconds-a.seconds||a.title.localeCompare(b.title)).slice(0,10);
 }
-if(typeof module!=="undefined")module.exports={localDay,dayOffset,recordActivity,activitySummary,periodInsights,topStories};
+function activityCsv(activity,today,days,goalMinutes){
+ if(![7,30,90].includes(days))throw Error("Unsupported reading period");
+ const rows=["date,reading_seconds,reading_minutes,active_day,current_goal_met"];
+ for(let i=days-1;i>=0;i--){const date=dayOffset(today,-i),seconds=activity[date]?.seconds||0;rows.push([date,seconds,(seconds/60).toFixed(2),seconds>=60?1:0,seconds>=goalMinutes*60?1:0].join(","));}
+ return rows.join("\r\n")+"\r\n";
+}
+if(typeof module!=="undefined")module.exports={localDay,dayOffset,recordActivity,activitySummary,periodInsights,topStories,activityCsv};
