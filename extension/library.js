@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-let library={},busy=false,sourcePage=1,refreshPending=false;
+let library={},busy=false,sourcePage=1,refreshPending=false,readGeneration=0;
 const drafts=new Map(),groupPages=new Map();
 const opened=new Set(),catalogOpened=new Set(),historyViews=new Map(),groupOpened=new Set(),linkOpened=new Set();
 const statuses=["reading","completed","paused","planned","dropped"];
@@ -28,12 +28,17 @@ function pruneDrafts(){
 }
 function editingField(){return document.activeElement?.matches("#list input,#list select,#list button,#groups input,#groups button")===true}
 async function load(){
- ({library={}}=await chrome.storage.local.get("library"));
+ const generation=++readGeneration;
+ const {library:next={}}=await chrome.storage.local.get("library");
+ if(generation!==readGeneration)return;
+ library=next;
  pruneDrafts();refreshPending=false;render();
 }
 async function refresh(){
  if(busy||editingField()){refreshPending=true;return}
+ const generation=++readGeneration;
  const {library:next={}}=await chrome.storage.local.get("library");
+ if(generation!==readGeneration)return;
  // Focus or a save can start while the asynchronous storage read is pending.
  if(busy||editingField()){refreshPending=true;return}
  library=next;pruneDrafts();refreshPending=false;render();
@@ -44,7 +49,7 @@ document.addEventListener("focusout",()=>{
 async function send(message,discard=[]){
  if(busy)return;busy=true;$("notice").textContent="Saving…";render();
  try{const r=await chrome.runtime.sendMessage(message);if(!r?.ok)throw Error(r?.error||"Could not save");clearDrafts(discard);await load();$("notice").textContent="Saved."}
- catch(e){$("notice").textContent=e.message}finally{busy=false;render()}
+ catch(e){$("notice").textContent=e.message}finally{busy=false;render();if(refreshPending&&!editingField())refresh().catch(()=>{})}
 }
 const edit=(key,op,fields={},discard=[])=>send({type:"libraryEdit",action:{key,op,...fields}},discard);
 // Mount expensive sections only while open; remember expansion across refreshes.
