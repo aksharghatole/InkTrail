@@ -65,10 +65,13 @@ function lazyDetails(label,key,state,build){
  if(detail.open)sync();
  return detail;
 }
+let duplicateLibrary=null,duplicatePairs=[];
 function renderDuplicates(){
- const pairs=duplicateSourcePairs(library);
+ if(duplicateLibrary!==library){duplicatePairs=duplicateSourcePairs(library);duplicateLibrary=library;}
+ const pairs=duplicatePairs;
  $("duplicateSummary").textContent="Review possible duplicates ("+pairs.length+(pairs.length===100?"+":"")+")";
  const list=$("duplicateList");list.replaceChildren();
+ if(!$("duplicates").open)return;
  if(!pairs.length){list.append(node("p","No matching chapter routes found.","empty"));return;}
  for(const pair of pairs){
   const [a,b]=pair.keys.map(key=>library[key]),card=node("article"),actions=node("div",undefined,"actions");
@@ -242,6 +245,7 @@ function render(){
   article.append(details);$("list").append(article)
  }
 }
+$("duplicates").ontoggle=renderDuplicates;
 function resetSourcePage(){sourcePage=1;render()}
 $("search").oninput=resetSourcePage;$("filter").onchange=resetSourcePage;$("tagFilter").onchange=resetSourcePage;$("favoriteFilter").onchange=resetSourcePage;$("sort").onchange=resetSourcePage;$("backlogFilter").onchange=resetSourcePage;
 $("sourcePrev").onclick=()=>{sourcePage--;render()};$("sourceNext").onclick=()=>{sourcePage++;render()};
