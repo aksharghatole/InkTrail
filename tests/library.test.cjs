@@ -189,3 +189,16 @@ test("known unread counts exclude chapters completed on linked sources",()=>{
  assert.equal(knownUnreadCount(linked[key],group),1);
  assert.equal(knownUnreadCount(linked[other],group),0);
 });
+
+test("reading queue chooses lowest known unread chapter and excludes paused stories and linked completions",()=>{
+ const {readingQueue,groupedLibrary}=require("../extension/core.js");
+ const l=seed();
+ l[key]=mergeEntry(l[key],{...reading,chapter:"3",url:reading.url.replace("chapter-2","chapter-3")},3);
+ const alias={...reading,title:"Alias",completed:true},other=keyFor(alias);
+ l[other]=mergeEntry(null,alias,4);
+ const paused={...reading,title:"Paused"},pk=keyFor(paused);
+ l[pk]={...mergeEntry(null,paused,1),status:"paused"};
+ const linked=editLibrary(l,{key,op:"link",target:other},5);
+ const rows=readingQueue(groupedLibrary(linked));
+ assert.equal(rows.length,1);assert.equal(rows[0].chapter.chapter,"3");
+});

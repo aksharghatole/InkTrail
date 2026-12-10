@@ -348,6 +348,23 @@ function groupedLibrary(library){
 
 // Offer the last opened, unfinished chapter per active story. Linked chapter
 // completion is shared in the story view, but resume URLs remain source-specific.
+function readingQueue(groups){
+ const rows=[];
+ for(const g of groups){
+  const completed=new Set(g.chapters.filter(c=>c.completed).map(c=>c.chapter));
+  const candidates=[];
+  for(const s of g.sources){
+   if(!["reading","planned"].includes(s.status||"reading"))continue;
+   for(const c of Object.values(s.chapters)){
+    if(c.completed||completed.has(c.chapter))continue;
+    candidates.push({title:g.title,key:s.key,origin:s.origin,chapter:c,favorite:s.favorite===true,status:s.status||"reading"});
+   }
+  }
+  candidates.sort((a,b)=>Number(a.chapter.chapter)-Number(b.chapter.chapter)||Number(b.favorite)-Number(a.favorite)||b.chapter.updatedAt-a.chapter.updatedAt||a.key.localeCompare(b.key));
+  if(candidates.length)rows.push(candidates[0]);
+ }
+ return rows.sort((a,b)=>Number(b.favorite)-Number(a.favorite)||Number(b.status==="reading")-Number(a.status==="reading")||a.chapter.updatedAt-b.chapter.updatedAt||a.title.localeCompare(b.title)).slice(0,8);
+}
 function continueReading(groups){
  const candidates=[];
  for(const group of groups){
@@ -525,4 +542,4 @@ function cleanCatalog(input){
  return out;
 }
 
-if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,normalizeTags,knownUnreadCount,sourceListPage,chapterHistoryPage,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,continueReading,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};
+if(typeof module!=='undefined')module.exports={detect,readerPath,chapterPathMatch,keyFor,normalizeTags,knownUnreadCount,sourceListPage,chapterHistoryPage,chapterRangeIds,stableReadingSource,mergeEntry,canonicalReaderUrl,editLibrary,validateBackup,combineLibraries,titleIdentity,duplicateSourcePairs,groupedLibrary,readingQueue,continueReading,cleanPosition,resumeOffset,sessionDelta,formatReadingTime,manualReading,manualMatch,saveManual,chapterRoute,cleanPage,readerPage,pageProgress,progressLabel,catalogId,catalogUrl,catalogSearch,catalogReference,cleanCatalog};

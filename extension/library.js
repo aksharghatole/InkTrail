@@ -78,6 +78,16 @@ function renderDuplicates(){
   card.append(actions);list.append(card);
  }
 }
+function renderQueue(groups){
+ const list=$("queueList");list.replaceChildren();
+ const items=readingQueue(groups);
+ if(!items.length){list.append(node("p","No known unread chapters in reading or planned stories.","empty"));return}
+ for(const item of items){
+  const card=node("div",undefined,"continue-card");
+  card.append(node("strong",item.title),node("small",new URL(item.origin).hostname+" · "+item.status+(item.favorite?" · Favorite":"")),link(item.chapter.url,"Open queued chapter "+item.chapter.chapter));
+  list.append(card);
+ }
+}
 function renderContinue(groups){
  const list=$("continueList"),items=continueReading(groups);
  list.replaceChildren();
@@ -99,6 +109,7 @@ function render(){
  const all=Object.values(library).sort(compare), chapters=groups.flatMap(g=>g.chapters);
  $("stats").replaceChildren(...[["Stories",groups.length],["Sources",all.length],["Favorites",all.filter(s=>s.favorite===true).length],["Unique chapters",chapters.length],["Chapters read",chapters.filter(c=>c.completed).length],["Active reading",formatReadingTime(all.flatMap(s=>Object.values(s.chapters)).reduce((n,c)=>n+(c.readingSeconds||0),0))]].map(([label,count])=>{const n=node("div",undefined,"stat");n.append(node("strong",count),node("span",label));return n}));
  renderContinue(groups);
+ renderQueue(groups);
  const q=$("search").value.trim().toLowerCase(),filter=$("filter").value;
  const tagSelect=$("tagFilter"),selectedTag=tagSelect.value,tagOptions=new Map();
  for(const s of all)for(const label of s.tags||[])if(!tagOptions.has(label.toLowerCase()))tagOptions.set(label.toLowerCase(),label);
