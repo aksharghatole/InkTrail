@@ -178,3 +178,14 @@ test("continue reading caps results and avoids stale earlier chapters after fini
  assert.equal(rows.length,8);assert.equal(rows[0].title,"Story 9");
  assert.ok(rows.every(r=>r.title!=="Blue Moon"));
 });
+
+test("known unread counts exclude chapters completed on linked sources",()=>{
+ const {knownUnreadCount,groupedLibrary}=require("../extension/core.js");
+ const alias={...reading,title:"Other Moon",completed:true},other=keyFor(alias);
+ const l=seed();l[other]=mergeEntry(null,alias,2);
+ l[key]=mergeEntry(l[key],{...reading,chapter:"3",url:reading.url.replace("chapter-2","chapter-3")},3);
+ const linked=editLibrary(l,{key,op:"link",target:other},4);
+ const group=groupedLibrary(linked)[0];
+ assert.equal(knownUnreadCount(linked[key],group),1);
+ assert.equal(knownUnreadCount(linked[other],group),0);
+});

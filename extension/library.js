@@ -92,9 +92,11 @@ function renderContinue(groups){
 }
 function render(){
  renderDuplicates();
- const sort=$("sort").value, unread=s=>Object.values(s.chapters).filter(c=>!c.completed).length;
- const compare=(a,b)=>sort==="title"?a.title.localeCompare(b.title):sort==="unread"?unread(b)-unread(a)||b.updatedAt-a.updatedAt:sort==="favorites"?Number(b.favorite===true)-Number(a.favorite===true)||b.updatedAt-a.updatedAt:b.updatedAt-a.updatedAt;
- const all=Object.values(library).sort(compare), groups=groupedLibrary(library), chapters=groups.flatMap(g=>g.chapters);
+ const sort=$("sort").value,groups=groupedLibrary(library),counts=new Map();
+ for(const g of groups)for(const s of g.sources)counts.set(s.key,knownUnreadCount(s,g));
+ const unread=s=>counts.get(s.key)||0;
+ const compare=(a,b)=>sort==="title"?a.title.localeCompare(b.title):sort==="unread"?unread(b)-unread(a)||b.updatedAt-a.updatedAt:sort==="oldest"?a.updatedAt-b.updatedAt||a.title.localeCompare(b.title):sort==="favorites"?Number(b.favorite===true)-Number(a.favorite===true)||b.updatedAt-a.updatedAt:b.updatedAt-a.updatedAt;
+ const all=Object.values(library).sort(compare), chapters=groups.flatMap(g=>g.chapters);
  $("stats").replaceChildren(...[["Stories",groups.length],["Sources",all.length],["Favorites",all.filter(s=>s.favorite===true).length],["Unique chapters",chapters.length],["Chapters read",chapters.filter(c=>c.completed).length],["Active reading",formatReadingTime(all.flatMap(s=>Object.values(s.chapters)).reduce((n,c)=>n+(c.readingSeconds||0),0))]].map(([label,count])=>{const n=node("div",undefined,"stat");n.append(node("strong",count),node("span",label));return n}));
  renderContinue(groups);
  const q=$("search").value.trim().toLowerCase(),filter=$("filter").value;
@@ -103,8 +105,8 @@ function render(){
  const tagOption=node("option","All tags");tagOption.value="";tagSelect.replaceChildren(tagOption);
  for(const [value,label] of [...tagOptions].sort((a,b)=>a[1].localeCompare(b[1]))){const o=node("option",label);o.value=value;tagSelect.append(o)}
  tagSelect.value=tagOptions.has(selectedTag)?selectedTag:"";
- const tag=tagSelect.value,favoriteOnly=$("favoriteFilter").value==="favorites";
- const entries=all.filter(s=>(s.title.toLowerCase().includes(q)||(s.groupTitle||"").toLowerCase().includes(q)||new URL(s.origin).hostname.toLowerCase().includes(q)||(s.tags||[]).some(t=>t.toLowerCase().includes(q)))&&(!filter||(s.status||"reading")===filter)&&(!tag||(s.tags||[]).some(t=>t.toLowerCase()===tag))&&(!favoriteOnly||s.favorite===true));
+ const backlogOnly=$("backlogFilter").value==="unread",tag=tagSelect.value,favoriteOnly=$("favoriteFilter").value==="favorites";
+ const entries=all.filter(s=>(s.title.toLowerCase().includes(q)||(s.groupTitle||"").toLowerCase().includes(q)||new URL(s.origin).hostname.toLowerCase().includes(q)||(s.tags||[]).some(t=>t.toLowerCase().includes(q)))&&(!filter||(s.status||"reading")===filter)&&(!tag||(s.tags||[]).some(t=>t.toLowerCase()===tag))&&(!favoriteOnly||s.favorite===true)&&(!backlogOnly||unread(s)>0));
  const page=sourceListPage(entries,sourcePage);sourcePage=page.page;
  const visible=new Set(page.rows.map(s=>s.key));
  $("sourcePrev").disabled=busy||page.page<=1;$("sourceNext").disabled=busy||page.page>=page.pages;
@@ -139,7 +141,7 @@ function render(){
  $("list").replaceChildren();if(!entries.length){$("list").append(node("p",all.length?"No matching stories.":"Your library is empty. Enable tracking on a reading site to begin.","empty"));return}
  for(const s of page.rows){
   const article=node("article"),head=node("div",undefined,"series-head"),info=node("div"),actions=node("div",undefined,"actions");
-  info.append(node("h2",s.title),node("small",new URL(s.origin).hostname+" · "+Object.keys(s.chapters).length+" chapters · Last: "+s.lastChapter));
+  info.append(node("h2",s.title),node("small",new URL(s.origin).hostname+" · "+Object.keys(s.chapters).length+" chapters · "+unread(s)+" known unread · Last: "+s.lastChapter));
   const select=node("select");select.setAttribute("aria-label","Status for "+s.title);for(const status of statuses){const o=node("option",status);o.value=status;select.append(o)}select.value=s.status||"reading";select.disabled=busy;select.onchange=()=>edit(s.key,"status",{status:select.value});
   const favorite=button(s.favorite===true?"★ Favorite":"☆ Favorite",()=>edit(s.key,"favorite",{favorite:s.favorite!==true}));
   favorite.setAttribute("aria-label","Favorite "+s.title);favorite.setAttribute("aria-pressed",String(s.favorite===true));
@@ -230,9 +232,9 @@ function render(){
  }
 }
 function resetSourcePage(){sourcePage=1;render()}
-$("search").oninput=resetSourcePage;$("filter").onchange=resetSourcePage;$("tagFilter").onchange=resetSourcePage;$("favoriteFilter").onchange=resetSourcePage;$("sort").onchange=resetSourcePage;
+$("search").oninput=resetSourcePage;$("filter").onchange=resetSourcePage;$("tagFilter").onchange=resetSourcePage;$("favoriteFilter").onchange=resetSourcePage;$("sort").onchange=resetSourcePage;$("backlogFilter").onchange=resetSourcePage;
 $("sourcePrev").onclick=()=>{sourcePage--;render()};$("sourceNext").onclick=()=>{sourcePage++;render()};
-$("resetFilters").onclick=()=>{$("search").value="";$("filter").value="";$("tagFilter").value="";$("favoriteFilter").value="";$("sort").value="recent";resetSourcePage()};
+$("resetFilters").onclick=()=>{$("search").value="";$("filter").value="";$("tagFilter").value="";$("favoriteFilter").value="";$("sort").value="recent";$("backlogFilter").value="";resetSourcePage()};
 $("export").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,library},null,2)],{type:"application/json"}));const a=node("a");a.href=url;a.download="inktrail-library.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $("import").onclick=()=>$("file").click();
 $("file").onchange=async()=>{const file=$("file").files[0];$("file").value="";if(!file)return;if(file.size>10*1024*1024){$("notice").textContent="Backup exceeds 10 MB.";return}try{const data=JSON.parse(await file.text());if(confirm("Merge this backup into your library? Existing series are retained."))await send({type:"libraryImport",data})}catch(e){$("notice").textContent="Invalid backup: "+e.message}};
