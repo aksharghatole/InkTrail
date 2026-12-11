@@ -16,6 +16,7 @@ public class ProbeService extends AccessibilityService {
  @Override public void onInterrupt(){handler.removeCallbacks(scan);scanPending=false;}
  @Override public void onDestroy(){handler.removeCallbacks(scan);super.onDestroy();}
  @Override public void onAccessibilityEvent(AccessibilityEvent event){
+ if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)return;
  if(event.getPackageName()==null||!BRAVE.contentEquals(event.getPackageName()))return;
  if(!getSharedPreferences("probe",0).contains("host"))return;
  long delay=Math.max(0,1000-(android.os.SystemClock.elapsedRealtime()-lastScan));
