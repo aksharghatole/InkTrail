@@ -21,4 +21,12 @@ final class LibraryDatabase extends SQLiteOpenHelper {
  JSONObject snapshot()throws JSONException{
  JSONObject result=new JSONObject();try(Cursor cursor=getReadableDatabase().query("series",new String[]{"series_key","payload"},null,null,null,null,"favorite DESC, updated DESC, series_key")){while(cursor.moveToNext())result.put(cursor.getString(0),new JSONObject(cursor.getString(1)));}return result;
  }
+ JSONObject get(String key)throws JSONException{
+ try(Cursor c=getReadableDatabase().query("series",new String[]{"payload"},"series_key = ?",new String[]{key},null,null,null)){return c.moveToFirst()?new JSONObject(c.getString(0)):null;}
+ }
+ void put(String key,JSONObject row){
+ ContentValues values=new ContentValues();values.put("series_key",key);values.put("payload",row.toString());values.put("updated",row.optLong("updated"));values.put("favorite",row.optBoolean("favorite")?1:0);
+ if(getWritableDatabase().insertWithOnConflict("series",null,values,SQLiteDatabase.CONFLICT_REPLACE)==-1)throw new android.database.SQLException("Series write failed");
+ }
+ boolean remove(String key){return getWritableDatabase().delete("series","series_key = ?",new String[]{key})>0;}
 }
