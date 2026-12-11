@@ -17,4 +17,19 @@ public class LibraryDatabaseTest {
  @Test public void roundTripAndReopen()throws Exception{JSONObject source=sample();db.importSnapshot(source);db.close();db=new LibraryDatabase(context);JSONObject actual=db.snapshot();assertEquals(source.length(),actual.length());JSONObject row=actual.getJSONObject("comick.art/comic/example");assertEquals("10.5",row.getString("last"));assertEquals("Example",row.getString("title"));assertEquals("On hold",row.getString("status"));assertTrue(row.getBoolean("favorite"));assertEquals(123,row.getLong("updated"));assertEquals("[\"9\",\"10.5\"]",row.getJSONArray("history").toString());assertEquals("Action",row.getJSONArray("tags").getString(0));}
  @Test public void invalidSnapshotRollsBack()throws Exception{db.importSnapshot(sample());try{db.importSnapshot(new JSONObject().put("invalid",7));fail("Expected invalid snapshot");}catch(JSONException expected){}assertEquals("10.5",db.snapshot().getJSONObject("comick.art/comic/example").getString("last"));}
  @Test public void replacementAndEmptySnapshot()throws Exception{db.importSnapshot(sample());db.importSnapshot(new JSONObject().put("other",new JSONObject().put("title","Other")));assertFalse(db.snapshot().has("comick.art/comic/example"));assertTrue(db.snapshot().has("other"));db.importSnapshot(new JSONObject());assertEquals(0,db.snapshot().length());}
+ @Test public void migrationPreservesLegacyAndVerifiesSnapshot()throws Exception{
+ android.content.SharedPreferences prefs=context.getSharedPreferences("migration-test",0);String original=sample().toString();prefs.edit().putString("library",original).commit();
+ assertTrue(LibraryMigration.stage(prefs,db));assertEquals(original,prefs.getString("library",""));assertTrue(LibraryMigration.equivalent(sample(),db.snapshot()));
+ assertTrue(LibraryMigration.stage(prefs,db));assertEquals(1,db.snapshot().length());
+ }
+ @Test public void malformedLegacyLeavesExistingDatabaseUntouched()throws Exception{
+ db.importSnapshot(sample());android.content.SharedPreferences prefs=context.getSharedPreferences("migration-test",0);prefs.edit().putString("library","not json").commit();
+ try{LibraryMigration.stage(prefs,db);fail("Expected malformed JSON");}catch(JSONException expected){}
+ assertEquals("not json",prefs.getString("library",""));assertTrue(LibraryMigration.equivalent(sample(),db.snapshot()));
+ }
+ @Test public void equivalenceIgnoresObjectOrderButNotHistoryOrder()throws Exception{
+ assertTrue(LibraryMigration.equivalent(new JSONObject("{\"a\":1,\"b\":2}"),new JSONObject("{\"b\":2,\"a\":1}")));
+ assertFalse(LibraryMigration.equivalent(new JSONArray("[1,2]"),new JSONArray("[2,1]")));
+ assertFalse(LibraryMigration.equivalent(new JSONObject("{\"a\":1}"),new JSONObject("{\"a\":2}")));
+ }
 }
