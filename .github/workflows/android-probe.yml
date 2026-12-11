@@ -22,7 +22,7 @@ jobs:
           mkdir -p /tmp/inktrail-tests
           javac -d /tmp/inktrail-tests android/app/src/main/java/com/inktrail/probe/ChapterRoute.java android/tests/ChapterRouteTest.java
           java -cp /tmp/inktrail-tests com.inktrail.probe.ChapterRouteTest
-      - run: gradle -p android assembleDebug
+      - run: gradle -p android testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: InkTrail-Probe
