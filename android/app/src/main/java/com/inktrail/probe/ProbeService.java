@@ -18,19 +18,20 @@ public class ProbeService extends AccessibilityService {
  @Override public void onAccessibilityEvent(AccessibilityEvent event){
  if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)return;
  if(event.getPackageName()==null||!BRAVE.contentEquals(event.getPackageName()))return;
- if(!getSharedPreferences("probe",0).contains("host"))return;
+ if(ApprovedHosts.get(getSharedPreferences("probe",0)).isEmpty())return;
  long delay=Math.max(0,1000-(android.os.SystemClock.elapsedRealtime()-lastScan));
  if(!scanPending){scanPending=true;handler.postDelayed(scan,delay);}
  }
  private void inspect(){
- SharedPreferences p=getSharedPreferences("probe",0);String host=p.getString("host","");if(host.isEmpty())return;
+ SharedPreferences p=getSharedPreferences("probe",0);java.util.Set<String> hosts=ApprovedHosts.get(p);if(hosts.isEmpty())return;
  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null)return;
  try{if(root.getPackageName()==null||!BRAVE.contentEquals(root.getPackageName()))return;
  for(AccessibilityNodeInfo n:root.findAccessibilityNodeInfosByViewId(BRAVE+":id/url_bar")){
  try{CharSequence t=n.getText();if(t==null||n.isFocused())continue;String raw=t.toString().trim();
  Uri u=Uri.parse(raw.contains("://")?raw:"https://"+raw);
  if(!"https".equals(u.getScheme())&&!"http".equals(u.getScheme()))continue;
- if(!host.equalsIgnoreCase(u.getHost())||u.getUserInfo()!=null)continue;
+ String host=u.getHost();if(host==null||u.getUserInfo()!=null)continue;
+ host=host.toLowerCase(java.util.Locale.ROOT);if(!hosts.contains(host))continue;
  String path=u.getPath();if(path==null)continue;
  if(host.equals(lastHost)&&path.equals(lastPath)&&!p.getString("result","").isEmpty())continue;
  lastHost=host;lastPath=path;Matcher m=CH.matcher(path);
