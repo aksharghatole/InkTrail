@@ -23,3 +23,7 @@ Never commit the keystore or passwords. Keep an encrypted offline copy. Run the 
 ## Library
 
 Search, rename, correct last chapter, delete, view visited chapters and open last chapter in Brave. Export/restore JSON through Android's document picker. Restore replaces the library after confirmation, not approved hosts. Backups are plaintext. UUID-only and query-only chapter URLs are not supported yet; live compatibility varies by website. Desktop synchronization is not implemented.
+
+### Database migration staging
+
+A SQLite storage prototype stores each series separately, preserving its complete JSON payload. Snapshot import is transactional and the original preferences are not modified. It is deliberately not connected to live tracking yet. Before activation, verify round-trip equivalence, rollback, interrupted migration, and upgrades on Android; then route all reads and writes through a single repository. Do not delete the legacy library until migration is verified. Chapter history normalization is a later step.
