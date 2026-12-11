@@ -11,6 +11,7 @@ public final class LibraryStore {
    JSONObject all=new JSONObject(p.getString("library","{}"));
    JSONObject row=all.optJSONObject(key);
    if(row==null)row=new JSONObject();
+   if(path.equals(row.optString("correctedPath")))chapter=row.optString("correctedChapter",chapter);
    if(chapter.equals(row.optString("last"))&&path.equals(row.optString("path")))return;
    JSONArray history=row.optJSONArray("history");if(history==null)history=new JSONArray();
    boolean known=false;for(int i=0;i<history.length();i++)if(chapter.equals(history.optString(i)))known=true;
@@ -23,6 +24,20 @@ public final class LibraryStore {
  static synchronized boolean rename(SharedPreferences p,String key,String title){
   title=title.trim();if(title.isEmpty()||title.length()>180)return false;
   try{JSONObject all=new JSONObject(p.getString("library","{}"));JSONObject row=all.optJSONObject(key);if(row==null)return false;row.put("title",title);p.edit().putString("library",all.toString()).apply();return true;}catch(JSONException e){return false;}
+ }
+ static synchronized boolean delete(SharedPreferences p,String key){
+  try{JSONObject all=new JSONObject(p.getString("library","{}"));if(all.remove(key)==null)return false;p.edit().putString("library",all.toString()).apply();return true;}catch(JSONException e){return false;}
+ }
+ static synchronized boolean correct(SharedPreferences p,String key,String chapter){
+  chapter=chapter.trim();if(!chapter.matches("[0-9]{1,9}(?:\\.[0-9]{1,6})?"))return false;
+  try{JSONObject all=new JSONObject(p.getString("library","{}"));JSONObject row=all.optJSONObject(key);if(row==null)return false;
+   String old=row.optString("last");if(old.equals(chapter))return true;
+   JSONArray prior=row.optJSONArray("history"),next=new JSONArray();Set<String> seen=new HashSet<>();
+   for(int i=0;i<prior.length();i++){String value=prior.optString(i);if(value.equals(old))value=chapter;if(seen.add(value))next.put(value);}
+   if(seen.add(chapter))next.put(chapter);
+   row.put("history",next);row.put("last",chapter);row.put("correctedPath",row.optString("path"));row.put("correctedChapter",chapter);
+   p.edit().putString("library",all.toString()).apply();return true;
+  }catch(JSONException e){return false;}
  }
  static List<JSONObject> rows(SharedPreferences p){
   List<JSONObject> rows=new ArrayList<>();
