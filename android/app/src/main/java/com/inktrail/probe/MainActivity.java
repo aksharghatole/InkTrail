@@ -6,14 +6,18 @@ import android.provider.Settings;
 import android.widget.*;
 import android.content.SharedPreferences;
 public class MainActivity extends Activity {
- TextView result; LinearLayout library, approved; EditText host; SharedPreferences prefs;
+ TextView result; LinearLayout library, approved; EditText host, search; SharedPreferences prefs;
  final SharedPreferences.OnSharedPreferenceChangeListener listener=(p,k)->showResult();
  void showResult(){if(result!=null)result.setText(prefs.getString("result","No chapter detected yet."));
  if(approved!=null){approved.removeAllViews();for(String site:ApprovedHosts.get(prefs)){Button remove=new Button(this);remove.setText("Remove "+site);remove.setOnClickListener(v->{java.util.Set<String> hosts=ApprovedHosts.get(prefs);hosts.remove(site);ApprovedHosts.save(prefs,hosts);});approved.addView(remove);}}
  if(library==null)return;library.removeAllViews();
+ String query=search==null?"":search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
  for(org.json.JSONObject row:LibraryStore.rows(prefs)){
+ if(!(row.optString("title")+" "+row.optString("host")).toLowerCase(java.util.Locale.ROOT).contains(query))continue;
  TextView title=new TextView(this);title.setTextSize(19);title.setText(row.optString("title")+" · Chapter "+row.optString("last"));library.addView(title);
  TextView details=new TextView(this);details.setText(row.optString("host")+" · "+row.optJSONArray("history").length()+" visited chapters");library.addView(details);
+ Button history=new Button(this);history.setText("Chapter history");history.setOnClickListener(v->{org.json.JSONArray entries=row.optJSONArray("history");String[] chapters=new String[entries.length()];for(int i=0;i<chapters.length;i++)chapters[i]="Chapter "+entries.optString(chapters.length-1-i);new android.app.AlertDialog.Builder(this).setTitle("Visited chapters").setItems(chapters,null).setPositiveButton("Close",null).show();});library.addView(history);
+ Button rename=new Button(this);rename.setText("Rename manga");rename.setOnClickListener(v->{EditText name=new EditText(this);name.setSingleLine(true);name.setText(row.optString("title"));android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("Rename manga").setView(name).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(w->{if(LibraryStore.rename(prefs,row.optString("key"),name.getText().toString()))dialog.dismiss();else name.setError("Enter a title of 1–180 characters");}));dialog.show();});library.addView(rename);
  Button open=new Button(this);open.setText("Open last chapter");open.setOnClickListener(v->{try{Intent i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://"+row.optString("host")+row.optString("path")));i.setPackage("com.brave.browser");startActivity(i);}catch(Exception e){Toast.makeText(this,"Could not open Brave",Toast.LENGTH_SHORT).show();}});library.addView(open);
  }
  }
@@ -23,7 +27,7 @@ public class MainActivity extends Activity {
  host=new EditText(this);host.setSingleLine(true);host.setHint("Website hostname");l.addView(host);
  Button save=new Button(this);save.setText("Approve website");save.setOnClickListener(v->{String s=host.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);if(!ApprovedHosts.valid(s)){host.setError("Enter hostname only");return;}java.util.Set<String> hosts=ApprovedHosts.get(prefs);hosts.add(s);ApprovedHosts.save(prefs,hosts);host.setText("");});l.addView(save);approved=new LinearLayout(this);approved.setOrientation(1);l.addView(approved);
  Button enable=new Button(this);enable.setText("Open Accessibility settings");enable.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));l.addView(enable);
- result=new TextView(this);result.setTextSize(20);l.addView(result);Button clear=new Button(this);clear.setText("Clear result");clear.setOnClickListener(v->prefs.edit().remove("result").apply());l.addView(clear);TextView heading=new TextView(this);heading.setText("Reading library");heading.setTextSize(24);l.addView(heading);library=new LinearLayout(this);library.setOrientation(1);l.addView(library);ScrollView scroll=new ScrollView(this);scroll.addView(l);setContentView(scroll);showResult();}
+ result=new TextView(this);result.setTextSize(20);l.addView(result);Button clear=new Button(this);clear.setText("Clear result");clear.setOnClickListener(v->prefs.edit().remove("result").apply());l.addView(clear);TextView heading=new TextView(this);heading.setText("Reading library");heading.setTextSize(24);l.addView(heading);search=new EditText(this);search.setSingleLine(true);search.setHint("Search manga or website");l.addView(search);search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){showResult();}public void afterTextChanged(android.text.Editable e){}});library=new LinearLayout(this);library.setOrientation(1);l.addView(library);ScrollView scroll=new ScrollView(this);scroll.addView(l);setContentView(scroll);showResult();}
  @Override protected void onResume(){super.onResume();prefs.registerOnSharedPreferenceChangeListener(listener);showResult();}
  @Override protected void onPause(){prefs.unregisterOnSharedPreferenceChangeListener(listener);super.onPause();}
 }
