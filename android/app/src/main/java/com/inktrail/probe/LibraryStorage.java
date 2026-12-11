@@ -5,6 +5,8 @@ import org.json.*;
 final class LibraryStorage {
  private final SharedPreferences prefs;
  LibraryStorage(SharedPreferences prefs){this.prefs=prefs;}
- JSONObject snapshot()throws JSONException{return new JSONObject(prefs.getString("library","{}"));}
+ String revision(){return prefs.getString("library","{}");}
+ JSONObject snapshot()throws JSONException{return new JSONObject(revision());}
+ boolean restoreIfUnchanged(String expected,String payload){synchronized(LibraryStore.class){if(!expected.equals(revision()))return false;prefs.edit().putString("library",payload).remove("result").apply();return true;}}
  void replace(JSONObject all){prefs.edit().putString("library",all.toString()).apply();}
 }
