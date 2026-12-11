@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
  void refreshLibrary(){searchHandler.removeCallbacks(searchRefresh);if(library==null)return;library.removeAllViews();
  String query=search==null?"":search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
  String filter=query+"\n"+(statusFilter==null?0:statusFilter.getSelectedItemPosition())+"\n"+(favoritesOnly!=null&&favoritesOnly.isChecked());if(!filter.equals(previousFilter)){displayLimit=PAGE_SIZE;previousFilter=filter;}
- int visible=0;String snapshot=prefs.getString("library","{}");if(cachedRows==null||!snapshot.equals(cachedLibrary)){cachedRows=LibraryStore.rows(prefs);cachedLibrary=snapshot;}java.util.List<org.json.JSONObject> rows=cachedRows;
+ int visible=0;String snapshot=new LibraryStorage(prefs).revision();if(cachedRows==null||!snapshot.equals(cachedLibrary)){cachedRows=LibraryStore.rows(prefs);cachedLibrary=snapshot;}java.util.List<org.json.JSONObject> rows=cachedRows;
  for(org.json.JSONObject row:rows){
  if(statusFilter!=null&&statusFilter.getSelectedItemPosition()>0&&!LibraryStore.status(row).equals(statusFilter.getSelectedItem()))continue;
  if(favoritesOnly!=null&&favoritesOnly.isChecked()&&!row.optBoolean("favorite"))continue;
@@ -54,14 +54,14 @@ public class MainActivity extends Activity {
  private void backupUi(Runnable action){runOnUiThread(()->{backupBusy=false;if(!isFinishing()&&!isDestroyed())action.run();});}
  @Override protected void onActivityResult(int request,int code,Intent data){super.onActivityResult(request,code,data);if(code!=RESULT_OK||data==null||data.getData()==null||(request!=71&&request!=72))return;
  if(backupBusy){Toast.makeText(this,"Backup already in progress",Toast.LENGTH_SHORT).show();return;}
- backupBusy=true;android.net.Uri uri=data.getData();String original=prefs.getString("library","{}");
+ backupBusy=true;android.net.Uri uri=data.getData();String original=new LibraryStorage(prefs).revision();
  Toast.makeText(this,"Processing backup…",Toast.LENGTH_SHORT).show();
  new Thread(()->{
  try{
  if(request==71){try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new java.io.IOException();out.write(new org.json.JSONObject().put("format","inktrail-android").put("version",1).put("library",new org.json.JSONObject(original)).toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));}backupUi(()->Toast.makeText(this,"Backup exported",Toast.LENGTH_SHORT).show());}
  else {java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();try(java.io.InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new java.io.IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>8*1024*1024)throw new java.io.IOException("Backup too large");bytes.write(buf,0,n);}}
  org.json.JSONObject restored=LocalBackup.validate(new String(bytes.toByteArray(),java.nio.charset.StandardCharsets.UTF_8));String payload=restored.toString();int size=restored.length();
- backupUi(()->new android.app.AlertDialog.Builder(this).setTitle("Replace local library?").setMessage("Restore "+size+" manga records. This replaces your current library. Approved websites are unchanged.").setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->{if(!original.equals(prefs.getString("library","{}"))){Toast.makeText(this,"Library changed during import. Please retry.",Toast.LENGTH_LONG).show();return;}prefs.edit().putString("library",payload).remove("result").apply();Toast.makeText(this,"Library restored",Toast.LENGTH_SHORT).show();}).show());}
+ backupUi(()->new android.app.AlertDialog.Builder(this).setTitle("Replace local library?").setMessage("Restore "+size+" manga records. This replaces your current library. Approved websites are unchanged.").setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->{if(!new LibraryStorage(prefs).restoreIfUnchanged(original,payload)){Toast.makeText(this,"Library changed during import. Please retry.",Toast.LENGTH_LONG).show();return;}Toast.makeText(this,"Library restored",Toast.LENGTH_SHORT).show();}).show());}
  }catch(Exception e){backupUi(()->Toast.makeText(this,"Backup operation failed or file invalid",Toast.LENGTH_LONG).show());}
  },"InkTrail-backup").start();
  }
