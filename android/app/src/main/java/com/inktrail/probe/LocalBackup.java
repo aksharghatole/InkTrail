@@ -16,6 +16,7 @@ final class LocalBackup {
    JSONArray clean=new JSONArray();Set<String> seen=new HashSet<>();for(int i=0;i<history.length();i++){String n=history.getString(i);if(!chapter(n))throw new JSONException("Invalid chapter");if(seen.add(n))clean.put(n);}
    if(seen.add(last))clean.put(last);
    JSONObject item=new JSONObject().put("host",host).put("path",path).put("title",title).put("last",last).put("history",clean).put("updated",Math.max(0,row.optLong("updated")));
+   item.put("status",LibraryStore.status(row));
    item.put("favorite",row.optBoolean("favorite",false));
    String cp=row.optString("correctedPath"),cn=row.optString("correctedChapter");if(cp.startsWith("/")&&cp.length()<=4096&&chapter(cn)){item.put("correctedPath",cp);item.put("correctedChapter",cn);}
    out.put(key,item);

@@ -42,6 +42,12 @@ public final class LibraryStore {
  static synchronized boolean favorite(SharedPreferences p,String key,boolean favorite){
  try{JSONObject all=new JSONObject(p.getString("library","{}"));JSONObject row=all.optJSONObject(key);if(row==null)return false;row.put("favorite",favorite);p.edit().putString("library",all.toString()).apply();return true;}catch(JSONException e){return false;}
  }
+ static final String[] STATUSES={"Reading","Completed","On hold","Planned","Dropped"};
+ static String status(JSONObject row){String value=row.optString("status","Reading");return Arrays.asList(STATUSES).contains(value)?value:"Reading";}
+ static synchronized boolean setStatus(SharedPreferences p,String key,String value){
+ if(!Arrays.asList(STATUSES).contains(value))return false;
+ try{JSONObject all=new JSONObject(p.getString("library","{}"));JSONObject row=all.optJSONObject(key);if(row==null)return false;row.put("status",value);p.edit().putString("library",all.toString()).apply();return true;}catch(JSONException e){return false;}
+ }
  static List<JSONObject> rows(SharedPreferences p){
   List<JSONObject> rows=new ArrayList<>();
   try{JSONObject all=new JSONObject(p.getString("library","{}"));Iterator<String> keys=all.keys();while(keys.hasNext()){String key=keys.next();JSONObject row=all.optJSONObject(key);if(row!=null){row.put("key",key);rows.add(row);}}}catch(JSONException ignored){}
