@@ -48,6 +48,13 @@ public final class LibraryStore {
  if(!Arrays.asList(STATUSES).contains(value))return false;
  try{JSONObject all=new JSONObject(p.getString("library","{}"));JSONObject row=all.optJSONObject(key);if(row==null)return false;row.put("status",value);p.edit().putString("library",all.toString()).apply();return true;}catch(JSONException e){return false;}
  }
+ static JSONArray cleanTags(String raw){
+ JSONArray out=new JSONArray();Set<String> seen=new HashSet<>();for(String part:raw.split(",")){String tag=java.text.Normalizer.normalize(part.trim(),java.text.Normalizer.Form.NFKC);if(tag.isEmpty()||tag.length()>32||tag.matches(".*[\\p{Cc}\\p{Cf},].*"))continue;if(seen.add(tag.toLowerCase(Locale.ROOT)))out.put(tag);if(out.length()==12)break;}return out;
+ }
+ static String tags(JSONObject row){JSONArray a=row.optJSONArray("tags");if(a==null)return "";StringBuilder b=new StringBuilder();for(int i=0;i<a.length();i++){if(i>0)b.append(", ");b.append(a.optString(i));}return b.toString();}
+ static synchronized boolean setTags(SharedPreferences p,String key,String raw){
+ try{JSONObject all=new JSONObject(p.getString("library","{}"));JSONObject row=all.optJSONObject(key);if(row==null)return false;row.put("tags",cleanTags(raw));p.edit().putString("library",all.toString()).apply();return true;}catch(JSONException e){return false;}
+ }
  static List<JSONObject> rows(SharedPreferences p){
   List<JSONObject> rows=new ArrayList<>();
   try{JSONObject all=new JSONObject(p.getString("library","{}"));Iterator<String> keys=all.keys();while(keys.hasNext()){String key=keys.next();JSONObject row=all.optJSONObject(key);if(row!=null){row.put("key",key);rows.add(row);}}}catch(JSONException ignored){}
