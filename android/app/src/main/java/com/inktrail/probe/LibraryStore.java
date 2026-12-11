@@ -16,13 +16,17 @@ public final class LibraryStore {
    boolean known=false;for(int i=0;i<history.length();i++)if(chapter.equals(history.optString(i)))known=true;
    if(!known)history.put(chapter);
    String slug=series.substring(series.lastIndexOf('/')+1);
-   row.put("title",slug.replaceAll("[-_]"," "));row.put("host",host);row.put("last",chapter);row.put("path",path);row.put("history",history);row.put("updated",System.currentTimeMillis());
+   if(!row.has("title"))row.put("title",slug.replaceAll("[-_]"," "));row.put("host",host);row.put("last",chapter);row.put("path",path);row.put("history",history);row.put("updated",System.currentTimeMillis());
    all.put(key,row);p.edit().putString("library",all.toString()).apply();
   }catch(JSONException ignored){}
  }
+ static synchronized boolean rename(SharedPreferences p,String key,String title){
+  title=title.trim();if(title.isEmpty()||title.length()>180)return false;
+  try{JSONObject all=new JSONObject(p.getString("library","{}"));JSONObject row=all.optJSONObject(key);if(row==null)return false;row.put("title",title);p.edit().putString("library",all.toString()).apply();return true;}catch(JSONException e){return false;}
+ }
  static List<JSONObject> rows(SharedPreferences p){
   List<JSONObject> rows=new ArrayList<>();
-  try{JSONObject all=new JSONObject(p.getString("library","{}"));Iterator<String> keys=all.keys();while(keys.hasNext()){JSONObject row=all.optJSONObject(keys.next());if(row!=null)rows.add(row);}}catch(JSONException ignored){}
+  try{JSONObject all=new JSONObject(p.getString("library","{}"));Iterator<String> keys=all.keys();while(keys.hasNext()){String key=keys.next();JSONObject row=all.optJSONObject(key);if(row!=null){row.put("key",key);rows.add(row);}}}catch(JSONException ignored){}
   rows.sort((a,b)->Long.compare(b.optLong("updated"),a.optLong("updated")));return rows;
  }
 }
