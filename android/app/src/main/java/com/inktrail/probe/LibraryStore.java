@@ -1,0 +1,28 @@
+package com.inktrail.probe;
+import android.content.SharedPreferences;
+import org.json.*;
+import java.util.*;
+public final class LibraryStore {
+ static synchronized void record(SharedPreferences p,String host,String path,int marker,String chapter){
+  String series=path.substring(0,marker).replaceAll("/+$","");
+  if(series.isEmpty())return;
+  String key=host+series;
+  try{
+   JSONObject all=new JSONObject(p.getString("library","{}"));
+   JSONObject row=all.optJSONObject(key);
+   if(row==null)row=new JSONObject();
+   if(chapter.equals(row.optString("last"))&&path.equals(row.optString("path")))return;
+   JSONArray history=row.optJSONArray("history");if(history==null)history=new JSONArray();
+   boolean known=false;for(int i=0;i<history.length();i++)if(chapter.equals(history.optString(i)))known=true;
+   if(!known)history.put(chapter);
+   String slug=series.substring(series.lastIndexOf('/')+1);
+   row.put("title",slug.replaceAll("[-_]"," "));row.put("host",host);row.put("last",chapter);row.put("path",path);row.put("history",history);row.put("updated",System.currentTimeMillis());
+   all.put(key,row);p.edit().putString("library",all.toString()).apply();
+  }catch(JSONException ignored){}
+ }
+ static List<JSONObject> rows(SharedPreferences p){
+  List<JSONObject> rows=new ArrayList<>();
+  try{JSONObject all=new JSONObject(p.getString("library","{}"));Iterator<String> keys=all.keys();while(keys.hasNext()){JSONObject row=all.optJSONObject(keys.next());if(row!=null)rows.add(row);}}catch(JSONException ignored){}
+  rows.sort((a,b)->Long.compare(b.optLong("updated"),a.optLong("updated")));return rows;
+ }
+}
