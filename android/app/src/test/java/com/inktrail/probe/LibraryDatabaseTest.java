@@ -32,4 +32,13 @@ public class LibraryDatabaseTest {
  assertFalse(LibraryMigration.equivalent(new JSONArray("[1,2]"),new JSONArray("[2,1]")));
  assertFalse(LibraryMigration.equivalent(new JSONObject("{\"a\":1}"),new JSONObject("{\"a\":2}")));
  }
+ @Test public void individualWritesPreserveOtherSeries()throws Exception{
+ db.importSnapshot(sample());String key="comick.art/comic/example";JSONObject before=db.get(key);
+ db.put("other",new JSONObject().put("last","1"));db.put("other",new JSONObject().put("last","2"));
+ assertEquals("2",db.get("other").getString("last"));assertTrue(LibraryMigration.equivalent(before,db.get(key)));
+ assertTrue(db.remove("other"));assertFalse(db.remove("other"));assertNull(db.get("other"));assertEquals(1,db.snapshot().length());
+ }
+ @Test public void keysAreLiteralAndMissingRowsReturnNull()throws Exception{
+ String key="x' OR 1=1 --";db.importSnapshot(sample());assertNull(db.get(key));db.put(key,new JSONObject().put("last","3"));assertEquals("3",db.get(key).getString("last"));assertTrue(db.remove(key));assertEquals(1,db.snapshot().length());
+ }
 }
