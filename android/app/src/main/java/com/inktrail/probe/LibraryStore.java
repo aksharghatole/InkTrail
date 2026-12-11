@@ -39,9 +39,12 @@ public final class LibraryStore {
    p.edit().putString("library",all.toString()).apply();return true;
   }catch(JSONException e){return false;}
  }
+ static synchronized boolean favorite(SharedPreferences p,String key,boolean favorite){
+ try{JSONObject all=new JSONObject(p.getString("library","{}"));JSONObject row=all.optJSONObject(key);if(row==null)return false;row.put("favorite",favorite);p.edit().putString("library",all.toString()).apply();return true;}catch(JSONException e){return false;}
+ }
  static List<JSONObject> rows(SharedPreferences p){
   List<JSONObject> rows=new ArrayList<>();
   try{JSONObject all=new JSONObject(p.getString("library","{}"));Iterator<String> keys=all.keys();while(keys.hasNext()){String key=keys.next();JSONObject row=all.optJSONObject(key);if(row!=null){row.put("key",key);rows.add(row);}}}catch(JSONException ignored){}
-  rows.sort((a,b)->Long.compare(b.optLong("updated"),a.optLong("updated")));return rows;
+  rows.sort((a,b)->{int f=Boolean.compare(b.optBoolean("favorite"),a.optBoolean("favorite"));return f!=0?f:Long.compare(b.optLong("updated"),a.optLong("updated"));});return rows;
  }
 }
