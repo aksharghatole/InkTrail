@@ -21,6 +21,7 @@ public class ProbeService extends AccessibilityService {
  if(!host.equalsIgnoreCase(u.getHost())||u.getUserInfo()!=null)continue;
  String path=u.getPath();if(path==null)continue;Matcher m=CH.matcher(path);
  String result=m.find()?"Detected chapter: "+m.group(1)+"\nWebsite: "+host:"Approved website detected; chapter pattern not recognized.";
+ if(m.reset().find())LibraryStore.record(p,host,path,m.start(),m.group(1));
  if(!result.equals(p.getString("result","")))p.edit().putString("result",result).apply();
  }finally{n.recycle();}
  }
