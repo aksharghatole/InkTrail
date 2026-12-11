@@ -7,7 +7,6 @@ import android.net.Uri;
 import java.util.regex.*;
 public class ProbeService extends AccessibilityService {
  private static final String BRAVE="com.brave.browser";
- private static final Pattern CH=Pattern.compile("(?i)(?:^|[/_-])(?:chapter|chap|ch)[-_/ ]*(\\d+(?:\\.\\d+)?)(?=$|[/_-])");
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  private long lastScan=-1000;
  private String lastHost="",lastPath="";
@@ -34,9 +33,9 @@ public class ProbeService extends AccessibilityService {
  host=host.toLowerCase(java.util.Locale.ROOT);if(!hosts.contains(host))continue;
  String path=u.getPath();if(path==null)continue;
  if(host.equals(lastHost)&&path.equals(lastPath)&&!p.getString("result","").isEmpty())continue;
- lastHost=host;lastPath=path;Matcher m=CH.matcher(path);
- String result=m.find()?"Detected chapter: "+m.group(1)+"\nWebsite: "+host:"Approved website detected; chapter pattern not recognized.";
- if(m.reset().find())LibraryStore.record(p,host,path,m.start(),m.group(1));
+ lastHost=host;lastPath=path;ChapterRoute route=ChapterRoute.parse(path);
+ String result=route!=null?"Detected chapter: "+route.chapter+"\nWebsite: "+host:"Approved website detected; chapter pattern not recognized.";
+ if(route!=null)LibraryStore.record(p,host,path,route.marker,route.chapter);
  if(!result.equals(p.getString("result","")))p.edit().putString("result",result).apply();
  }finally{n.recycle();}
  }
