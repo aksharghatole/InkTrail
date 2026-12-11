@@ -17,6 +17,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Test chapter URL parsing
+        run: |
+          mkdir -p /tmp/inktrail-tests
+          javac -d /tmp/inktrail-tests android/app/src/main/java/com/inktrail/probe/ChapterRoute.java android/tests/ChapterRouteTest.java
+          java -cp /tmp/inktrail-tests com.inktrail.probe.ChapterRouteTest
       - run: gradle -p android assembleDebug
       - uses: actions/upload-artifact@v4
         with:
