@@ -35,7 +35,7 @@ public class ProbeService extends AccessibilityService {
  if(host.equals(lastHost)&&path.equals(lastPath)&&!p.getString("result","").isEmpty())continue;
  lastHost=host;lastPath=path;ChapterRoute route=ChapterRoute.parse(path);
  String result=route!=null?"Detected chapter: "+route.chapter+"\nWebsite: "+host:"Approved website detected; chapter pattern not recognized.";
- if(route!=null)LibraryStore.record(p,host,path,route.marker,route.chapter);
+ if(route!=null){try{LibraryStorage.initialize(this,p);LibraryStore.record(p,host,path,route.marker,route.chapter);}catch(RuntimeException e){lastHost="";lastPath="";p.edit().putString("result","Library unavailable; chapter not saved.").apply();return;}}
  if(!result.equals(p.getString("result","")))p.edit().putString("result",result).apply();
  }finally{n.recycle();}
  }

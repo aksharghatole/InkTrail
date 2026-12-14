@@ -7,3 +7,8 @@ dependencies { testImplementation "junit:junit:4.13.2"; testImplementation "org.
 
 android { testOptions { unitTests.includeAndroidResources = true } }
 dependencies { testImplementation "org.robolectric:robolectric:4.14.1" }
+
+// Use Maven Central's canonical endpoint for Robolectric runtime SDK artifacts.
+android.testOptions.unitTests.all {
+    systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2"
+}

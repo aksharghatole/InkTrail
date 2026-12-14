@@ -5,7 +5,19 @@ import org.json.*;
 final class LibraryStorage {
  private final SharedPreferences prefs;
  private final LibraryDatabase db;
- LibraryStorage(SharedPreferences prefs){this(prefs,null);}
+ private static SharedPreferences livePrefs;
+ private static LibraryDatabase liveDb;
+ static void initialize(android.content.Context context,SharedPreferences prefs){
+ synchronized(LibraryStore.class){
+ if(livePrefs==prefs&&liveDb!=null)return;
+ if(prefs.getBoolean(SQLiteActivation.ACTIVE,false)&&!context.getDatabasePath("inktrail-library.db").isFile())throw new IllegalStateException("Active library database missing");
+ LibraryDatabase candidate=new LibraryDatabase(context.getApplicationContext());
+ try{if(!SQLiteActivation.activate(prefs,candidate))throw new IllegalStateException("Library migration failed");livePrefs=prefs;liveDb=candidate;}
+ catch(JSONException|RuntimeException e){candidate.close();throw new IllegalStateException("Library storage unavailable",e);}
+ }
+ }
+ private static LibraryDatabase backend(SharedPreferences prefs){synchronized(LibraryStore.class){if(livePrefs==prefs&&liveDb!=null)return liveDb;if(prefs.getBoolean(SQLiteActivation.ACTIVE,false))throw new IllegalStateException("Active library backend unavailable");return null;}}
+ LibraryStorage(SharedPreferences prefs){this(prefs,backend(prefs));}
  LibraryStorage(SharedPreferences prefs,LibraryDatabase db){this.prefs=prefs;this.db=db;if(db!=null&&!prefs.getBoolean(SQLiteActivation.ACTIVE,false))throw new IllegalStateException("Database not activated");}
  String revision(){if(db==null)return prefs.getString("library","{}");try{return db.snapshot().toString();}catch(JSONException e){throw new IllegalStateException("Cannot read library",e);}}
  JSONObject snapshot()throws JSONException{return db==null?new JSONObject(revision()):db.snapshot();}
