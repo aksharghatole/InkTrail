@@ -4,7 +4,7 @@ import org.json.*;
 import java.util.*;
 final class LocalBackup {
  static String exportData(SharedPreferences p)throws JSONException{
-  return new JSONObject().put("format","inktrail-android").put("version",1).put("library",new JSONObject(p.getString("library","{}"))).toString(2);
+  return new JSONObject().put("format","inktrail-android").put("version",1).put("library",new LibraryStorage(p).snapshot()).toString(2);
  }
  static JSONObject validate(String raw)throws JSONException{
   JSONObject doc=new JSONObject(raw);if(!"inktrail-android".equals(doc.optString("format"))||doc.optInt("version")!=1)throw new JSONException("Unsupported backup");
