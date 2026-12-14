@@ -62,4 +62,14 @@ public class LibraryDatabaseTest {
  android.content.SharedPreferences prefs=context.getSharedPreferences("dispatch-invalid",0);prefs.edit().clear().commit();
  try{new LibraryStorage(prefs,db);fail("Expected activation guard");}catch(IllegalStateException expected){}
  }
+ @Test public void activeMarkerWithoutBackendRejectsLegacyFallback(){
+ android.content.SharedPreferences prefs=context.getSharedPreferences("missing-backend-test",0);prefs.edit().clear().putBoolean(SQLiteActivation.ACTIVE,true).commit();
+ try{new LibraryStorage(prefs);fail("Expected unavailable backend");}catch(IllegalStateException expected){}
+ }
+ @Test public void missingActiveDatabaseIsNotRecreated(){
+ db.close();context.deleteDatabase("inktrail-library.db");
+ android.content.SharedPreferences prefs=context.getSharedPreferences("missing-db-test",0);prefs.edit().clear().putBoolean(SQLiteActivation.ACTIVE,true).commit();
+ try{LibraryStorage.initialize(context,prefs);fail("Expected missing database");}catch(IllegalStateException expected){}
+ assertFalse(context.getDatabasePath("inktrail-library.db").exists());
+ }
 }
