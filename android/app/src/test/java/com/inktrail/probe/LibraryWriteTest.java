@@ -8,6 +8,7 @@ public class LibraryWriteTest {
  String data="{\"comick.art/comic/example\":{\"title\":\"Example\",\"favorite\":true,\"status\":\"On hold\",\"tags\":[\"Action\"]}}";
  SharedPreferences prefs=(SharedPreferences)Proxy.newProxyInstance(SharedPreferences.class.getClassLoader(),new Class[]{SharedPreferences.class},(proxy,method,args)->{
  if(method.getName().equals("getString"))return data;
+ if(method.getName().equals("getBoolean")&&SQLiteActivation.ACTIVE.equals(args[0]))return false;
  throw new AssertionError("Unexpected preference operation: "+method.getName());
  });
  String key="comick.art/comic/example";
