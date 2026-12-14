@@ -8,20 +8,23 @@ import java.util.regex.*;
 public class ProbeService extends AccessibilityService {
  private static final String BRAVE="com.brave.browser";
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
- private long lastScan=-1000;
+ private long lastScan=-8000;
+ private final ScanThrottle throttle=new ScanThrottle();
  private String lastHost="",lastPath="";
  private boolean scanPending=false;
  private final java.util.concurrent.ExecutorService writer=java.util.concurrent.Executors.newSingleThreadExecutor();
  private long detectionGeneration=0;
  private boolean destroyed=false,writePending=false;
- private final Runnable scan=()->{scanPending=false;lastScan=android.os.SystemClock.elapsedRealtime();inspect();};
+ private final Runnable scan=()->{scanPending=false;lastScan=android.os.SystemClock.elapsedRealtime();long before=detectionGeneration;inspect();throttle.observed(before!=detectionGeneration);};
  @Override public void onInterrupt(){handler.removeCallbacks(scan);scanPending=false;}
  @Override public void onDestroy(){destroyed=true;handler.removeCallbacks(scan);writer.shutdown();super.onDestroy();}
  @Override public void onAccessibilityEvent(AccessibilityEvent event){
  if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)return;
  if(event.getPackageName()==null||!BRAVE.contentEquals(event.getPackageName()))return;
  if(ApprovedHosts.get(getSharedPreferences("probe",0)).isEmpty())return;
- long delay=Math.max(0,1000-(android.os.SystemClock.elapsedRealtime()-lastScan));
+ boolean windowChanged=event.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+ long delay=throttle.delay(android.os.SystemClock.elapsedRealtime(),lastScan,windowChanged);
+ if(windowChanged&&scanPending){handler.removeCallbacks(scan);scanPending=false;}
  if(!scanPending){scanPending=true;handler.postDelayed(scan,delay);}
  }
  private void inspect(){
