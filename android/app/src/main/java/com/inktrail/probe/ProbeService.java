@@ -10,14 +10,15 @@ public class ProbeService extends AccessibilityService {
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  private long lastScan=-8000;
  private final ScanThrottle throttle=new ScanThrottle();
+ private final ScanMetrics metrics=new ScanMetrics();
  private String lastHost="",lastPath="";
  private boolean scanPending=false;
  private final java.util.concurrent.ExecutorService writer=java.util.concurrent.Executors.newSingleThreadExecutor();
  private long detectionGeneration=0;
  private boolean destroyed=false,writePending=false;
- private final Runnable scan=()->{scanPending=false;lastScan=android.os.SystemClock.elapsedRealtime();long before=detectionGeneration;inspect();throttle.observed(before!=detectionGeneration);};
+ private final Runnable scan=()->{scanPending=false;lastScan=android.os.SystemClock.elapsedRealtime();long before=detectionGeneration;inspect();boolean changed=before!=detectionGeneration;throttle.observed(changed);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)metrics.record(android.os.SystemClock.elapsedRealtime()-lastScan,changed);};
  @Override public void onInterrupt(){handler.removeCallbacks(scan);scanPending=false;}
- @Override public void onDestroy(){destroyed=true;handler.removeCallbacks(scan);writer.shutdown();super.onDestroy();}
+ @Override public void onDestroy(){destroyed=true;handler.removeCallbacks(scan);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)android.util.Log.d("InkTrailScan",metrics.summary());writer.shutdown();super.onDestroy();}
  @Override public void onAccessibilityEvent(AccessibilityEvent event){
  if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)return;
  if(event.getPackageName()==null||!BRAVE.contentEquals(event.getPackageName()))return;
