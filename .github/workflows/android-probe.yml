@@ -22,7 +22,18 @@ jobs:
           mkdir -p /tmp/inktrail-tests
           javac -d /tmp/inktrail-tests android/app/src/main/java/com/inktrail/probe/ChapterRoute.java android/tests/ChapterRouteTest.java
           java -cp /tmp/inktrail-tests com.inktrail.probe.ChapterRouteTest
-      - run: gradle -p android testDebugUnitTest assembleDebug
+      - name: Cache Robolectric runtime SDKs
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-sdk-${{ runner.os }}-${{ hashFiles('android/app/build.gradle') }}
+      - name: Test and build Android APK
+        shell: bash
+        run: |
+          gradle -p android testDebugUnitTest assembleDebug || {
+            echo "First build failed; retrying once to recover transient dependency failures"
+            gradle -p android testDebugUnitTest assembleDebug
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: InkTrail-Probe

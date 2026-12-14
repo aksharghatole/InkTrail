@@ -21,10 +21,23 @@ public class MainActivity extends Activity {
  String cachedLibrary;java.util.List<org.json.JSONObject> cachedRows;
  private final android.os.Handler searchHandler=new android.os.Handler(android.os.Looper.getMainLooper());
  private final Runnable searchRefresh=()->refreshLibrary();
- void refreshLibrary(){searchHandler.removeCallbacks(searchRefresh);if(library==null)return;library.removeAllViews();
+ private final java.util.concurrent.ExecutorService libraryReader=java.util.concurrent.Executors.newSingleThreadExecutor();
+ private boolean libraryLoading=false,libraryDestroyed=false;
+ void refreshLibrary(){searchHandler.removeCallbacks(searchRefresh);if(library==null||libraryDestroyed)return;
+ String revision=new LibraryStorage(prefs).cacheRevision();
+ if(cachedRows==null||!revision.equals(cachedLibrary)){
+ if(libraryLoading)return;
+ libraryLoading=true;if(count!=null)count.setText("Loading library…");
+ libraryReader.execute(()->{
+ java.util.List<org.json.JSONObject> loaded;
+ try{loaded=LibraryStore.rows(prefs);}catch(RuntimeException e){searchHandler.post(()->{libraryLoading=false;if(!libraryDestroyed&&count!=null)count.setText("Library unavailable. Reopen InkTrail to retry.");});return;}
+ searchHandler.post(()->{libraryLoading=false;if(libraryDestroyed)return;if(!revision.equals(new LibraryStorage(prefs).cacheRevision())){refreshLibrary();return;}cachedRows=loaded;cachedLibrary=revision;refreshLibrary();});
+ });return;
+ }
+ library.removeAllViews();
  String query=search==null?"":search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
  String filter=query+"\n"+(statusFilter==null?0:statusFilter.getSelectedItemPosition())+"\n"+(favoritesOnly!=null&&favoritesOnly.isChecked());if(!filter.equals(previousFilter)){displayLimit=PAGE_SIZE;previousFilter=filter;}
- int visible=0;String snapshot=new LibraryStorage(prefs).cacheRevision();if(cachedRows==null||!snapshot.equals(cachedLibrary)){cachedRows=LibraryStore.rows(prefs);cachedLibrary=snapshot;}java.util.List<org.json.JSONObject> rows=cachedRows;
+ int visible=0;java.util.List<org.json.JSONObject> rows=cachedRows;
  for(org.json.JSONObject row:rows){
  if(statusFilter!=null&&statusFilter.getSelectedItemPosition()>0&&!LibraryStore.status(row).equals(statusFilter.getSelectedItem()))continue;
  if(favoritesOnly!=null&&favoritesOnly.isChecked()&&!row.optBoolean("favorite"))continue;
@@ -66,5 +79,6 @@ public class MainActivity extends Activity {
  },"InkTrail-backup").start();
  }
  @Override protected void onResume(){super.onResume();if(library==null)return;prefs.registerOnSharedPreferenceChangeListener(listener);showResult();}
+ @Override protected void onDestroy(){libraryDestroyed=true;libraryReader.shutdownNow();searchHandler.removeCallbacks(searchRefresh);super.onDestroy();}
  @Override protected void onPause(){searchHandler.removeCallbacks(searchRefresh);prefs.unregisterOnSharedPreferenceChangeListener(listener);super.onPause();}
 }
