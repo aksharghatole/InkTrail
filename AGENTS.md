@@ -1,0 +1,6 @@
+# InkTrail development guide
+
+Local-first manga/manhua/manhwa Chromium extension and Android companion. Use per-origin opt-in; never collect or transmit private browsing data, DOM text, credentials or session cookies. Android chapter detection should focus on URL/chapter transitions while supported browser is foreground, not scroll or content monitoring. Respect browser and accessibility permission boundaries; no reading-site bypasses. Desktop tests: Node 22 `node --test tests/*.test.cjs`; optional Chromium fixture tests: pinned Playwright as README describes. Inspect Android build/test workflow for exact commands; verify physical Brave switching separately from fixtures. Preserve backups and manual overrides.
+
+## Development run
+Review only this repository's open PRs, checks and actionable issues. Prioritize P0, then P1, P2, P3. Fix failing checks and merge eligible PRs only after required checks/reviews pass; refresh main and continue a substantive implementation or regression test after merging. Pending CI does not block safe independent work. Check existing coverage before implementing; use branches and PRs, link the issue and verify the commit, PR head and actual tests. Keep a small actionable backlog, preserve existing features and avoid duplicate issues, status-only runs, destructive operations and paid services. Never touch another repository.
