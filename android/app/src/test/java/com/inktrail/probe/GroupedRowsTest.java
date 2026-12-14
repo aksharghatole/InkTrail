@@ -9,5 +9,7 @@ public class GroupedRowsTest {
  JSONObject a=new JSONObject().put("groupId",id),b=new JSONObject().put("groupId",id),c=new JSONObject(),d=new JSONObject();
  assertEquals(Arrays.asList(a,c,d),GroupedRows.collapse(Arrays.asList(a,b,c,d)));
  assertEquals(Arrays.asList(b,c),GroupedRows.collapse(Arrays.asList(b,c)));
+ assertEquals(Arrays.asList(a,b),GroupedRows.members(a,Arrays.asList(a,b,c,d)));
+ assertEquals(Arrays.asList(c),GroupedRows.members(c,Arrays.asList(a,b,c,d)));
  }
 }
