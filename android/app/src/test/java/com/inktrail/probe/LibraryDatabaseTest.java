@@ -41,4 +41,15 @@ public class LibraryDatabaseTest {
  @Test public void keysAreLiteralAndMissingRowsReturnNull()throws Exception{
  String key="x' OR 1=1 --";db.importSnapshot(sample());assertNull(db.get(key));db.put(key,new JSONObject().put("last","3"));assertEquals("3",db.get(key).getString("last"));assertTrue(db.remove(key));assertEquals(1,db.snapshot().length());
  }
+ @Test public void activationDoesNotReimportStaleLegacyOnRestart()throws Exception{
+ android.content.SharedPreferences prefs=context.getSharedPreferences("activation-test",0);String original=sample().toString();prefs.edit().clear().putString("library",original).commit();
+ assertTrue(SQLiteActivation.activate(prefs,db));assertTrue(prefs.getBoolean(SQLiteActivation.ACTIVE,false));
+ db.put("new",new JSONObject().put("last","20"));db.close();db=new LibraryDatabase(context);
+ assertTrue(SQLiteActivation.activate(prefs,db));assertEquals("20",db.get("new").getString("last"));assertEquals(original,prefs.getString("library",""));
+ }
+ @Test public void malformedLegacyNeverActivates()throws Exception{
+ android.content.SharedPreferences prefs=context.getSharedPreferences("activation-invalid",0);prefs.edit().clear().putString("library","broken").commit();
+ try{SQLiteActivation.activate(prefs,db);fail("Expected invalid legacy");}catch(JSONException expected){}
+ assertFalse(prefs.getBoolean(SQLiteActivation.ACTIVE,false));assertEquals("broken",prefs.getString("library",""));
+ }
 }
