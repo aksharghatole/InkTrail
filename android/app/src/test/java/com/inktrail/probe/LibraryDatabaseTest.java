@@ -54,8 +54,8 @@ public class LibraryDatabaseTest {
  }
  @Test public void activatedStorageRoutesWritesAndRestoreToDatabase()throws Exception{
  android.content.SharedPreferences prefs=context.getSharedPreferences("dispatch-test",0);String original=sample().toString();prefs.edit().clear().putString("library",original).commit();
- assertTrue(SQLiteActivation.activate(prefs,db));LibraryStorage storage=new LibraryStorage(prefs,db);String before=storage.revision();
- storage.put("new",new JSONObject().put("last","42"));assertEquals("42",storage.get("new").getString("last"));assertEquals(original,prefs.getString("library",""));assertEquals(1,prefs.getLong("library_revision",0));
+ assertTrue(SQLiteActivation.activate(prefs,db));LibraryStorage storage=new LibraryStorage(prefs,db);String before=storage.revision();String cacheBefore=storage.cacheRevision();
+ storage.put("new",new JSONObject().put("last","42"));assertEquals("42",storage.get("new").getString("last"));assertNotEquals(cacheBefore,storage.cacheRevision());assertEquals(storage.cacheRevision(),storage.cacheRevision());assertEquals(original,prefs.getString("library",""));assertEquals(1,prefs.getLong("library_revision",0));
  assertFalse(storage.restoreIfUnchanged(before,"{}"));assertTrue(storage.remove("new"));assertTrue(storage.restoreIfUnchanged(storage.revision(),"{}"));assertEquals(0,db.snapshot().length());assertEquals(original,prefs.getString("library",""));
  }
  @Test public void unactivatedBackendIsRejected(){
