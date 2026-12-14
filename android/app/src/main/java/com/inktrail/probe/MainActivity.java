@@ -18,7 +18,7 @@ public class MainActivity extends Activity {
  private static final int PAGE_SIZE=25;
  private int displayLimit=PAGE_SIZE;
  private String previousFilter="";
- String cachedLibrary;java.util.List<org.json.JSONObject> cachedRows;
+ String cachedLibrary;java.util.List<org.json.JSONObject> cachedRows;LibrarySearchIndex cachedIndex;
  private final android.os.Handler searchHandler=new android.os.Handler(android.os.Looper.getMainLooper());
  private final Runnable searchRefresh=()->refreshLibrary();
  private final java.util.concurrent.ExecutorService libraryReader=java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -30,18 +30,15 @@ public class MainActivity extends Activity {
  libraryLoading=true;if(count!=null)count.setText("Loading library…");
  libraryReader.execute(()->{
  java.util.List<org.json.JSONObject> loaded;
- try{loaded=LibraryStore.rows(prefs);}catch(RuntimeException e){searchHandler.post(()->{libraryLoading=false;if(!libraryDestroyed&&count!=null)count.setText("Library unavailable. Reopen InkTrail to retry.");});return;}
- searchHandler.post(()->{libraryLoading=false;if(libraryDestroyed)return;if(!revision.equals(new LibraryStorage(prefs).cacheRevision())){refreshLibrary();return;}cachedRows=loaded;cachedLibrary=revision;refreshLibrary();});
+ final LibrarySearchIndex index;try{loaded=LibraryStore.rows(prefs);index=new LibrarySearchIndex(loaded);}catch(RuntimeException e){searchHandler.post(()->{libraryLoading=false;if(!libraryDestroyed&&count!=null)count.setText("Library unavailable. Reopen InkTrail to retry.");});return;}
+ searchHandler.post(()->{libraryLoading=false;if(libraryDestroyed)return;if(!revision.equals(new LibraryStorage(prefs).cacheRevision())){refreshLibrary();return;}cachedRows=loaded;cachedIndex=index;cachedLibrary=revision;refreshLibrary();});
  });return;
  }
  library.removeAllViews();
  String query=search==null?"":search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
  String filter=query+"\n"+(statusFilter==null?0:statusFilter.getSelectedItemPosition())+"\n"+(favoritesOnly!=null&&favoritesOnly.isChecked());if(!filter.equals(previousFilter)){displayLimit=PAGE_SIZE;previousFilter=filter;}
  int visible=0;java.util.List<org.json.JSONObject> rows=cachedRows;
- for(org.json.JSONObject row:rows){
- if(statusFilter!=null&&statusFilter.getSelectedItemPosition()>0&&!LibraryStore.status(row).equals(statusFilter.getSelectedItem()))continue;
- if(favoritesOnly!=null&&favoritesOnly.isChecked()&&!row.optBoolean("favorite"))continue;
- if(!(row.optString("title")+" "+row.optString("host")+" "+LibraryStore.tags(row)).toLowerCase(java.util.Locale.ROOT).contains(query))continue;
+ for(org.json.JSONObject row:cachedIndex.match(query,statusFilter!=null&&statusFilter.getSelectedItemPosition()>0?String.valueOf(statusFilter.getSelectedItem()):null,favoritesOnly!=null&&favoritesOnly.isChecked())){
  visible++;if(visible>displayLimit)continue;LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(16),dp(12),dp(16),dp(12));android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(dark()?0xff242a35:0xfff2f4f8);bg.setCornerRadius(dp(16));card.setBackground(bg);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(12);library.addView(card,cp);
  TextView title=new TextView(this);title.setTextColor(dark()?0xffedf1fa:0xff18243a);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextSize(19);title.setText((row.optBoolean("favorite")?"★ ":"")+row.optString("title")+" · Chapter "+row.optString("last"));card.addView(title);
  TextView details=new TextView(this);details.setText(row.optString("host")+" · "+row.optJSONArray("history").length()+" visited chapters");card.addView(details);String tags=LibraryStore.tags(row);if(!tags.isEmpty()){TextView tagLine=new TextView(this);tagLine.setText(tags);card.addView(tagLine);}Button editTags=new Button(this);editTags.setText("Edit tags");editTags.setOnClickListener(v->{EditText input=new EditText(this);input.setText(LibraryStore.tags(row));input.setHint("Action, Fantasy, Manhwa");new android.app.AlertDialog.Builder(this).setTitle("Custom tags").setMessage("Separate tags with commas. Up to 12 tags, 32 characters each.").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->LibraryStore.setTags(prefs,row.optString("key"),input.getText().toString())).show();});Button status=new Button(this);status.setText("Status: "+LibraryStore.status(row));status.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Reading status").setSingleChoiceItems(LibraryStore.STATUSES,java.util.Arrays.asList(LibraryStore.STATUSES).indexOf(LibraryStore.status(row)),(d,i)->{LibraryStore.setStatus(prefs,row.optString("key"),LibraryStore.STATUSES[i]);d.dismiss();}).setNegativeButton("Cancel",null).show());card.addView(status);Button favorite=new Button(this);favorite.setText(row.optBoolean("favorite")?"Remove favorite":"Add favorite");favorite.setOnClickListener(v->LibraryStore.favorite(prefs,row.optString("key"),!row.optBoolean("favorite")));card.addView(favorite);
