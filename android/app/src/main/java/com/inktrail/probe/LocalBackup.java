@@ -19,6 +19,7 @@ final class LocalBackup {
    item.put("tags",LibraryStore.cleanTags(LibraryStore.tags(row)));
    item.put("status",LibraryStore.status(row));
    item.put("favorite",row.optBoolean("favorite",false));
+   String group=row.optString("groupId");if(MangaGroups.validId(group))item.put("groupId",group);
    String cp=row.optString("correctedPath"),cn=row.optString("correctedChapter");if(belongs(cp,key.substring(host.length()))&&cp.length()<=4096&&chapter(cn)){item.put("correctedPath",cp);item.put("correctedChapter",cn);}
    out.put(key,item);
   }return out;
