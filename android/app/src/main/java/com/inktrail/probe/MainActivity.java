@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
  void refreshLibrary(){searchHandler.removeCallbacks(searchRefresh);if(library==null)return;library.removeAllViews();
  String query=search==null?"":search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
  String filter=query+"\n"+(statusFilter==null?0:statusFilter.getSelectedItemPosition())+"\n"+(favoritesOnly!=null&&favoritesOnly.isChecked());if(!filter.equals(previousFilter)){displayLimit=PAGE_SIZE;previousFilter=filter;}
- int visible=0;String snapshot=new LibraryStorage(prefs).revision();if(cachedRows==null||!snapshot.equals(cachedLibrary)){cachedRows=LibraryStore.rows(prefs);cachedLibrary=snapshot;}java.util.List<org.json.JSONObject> rows=cachedRows;
+ int visible=0;String snapshot=new LibraryStorage(prefs).cacheRevision();if(cachedRows==null||!snapshot.equals(cachedLibrary)){cachedRows=LibraryStore.rows(prefs);cachedLibrary=snapshot;}java.util.List<org.json.JSONObject> rows=cachedRows;
  for(org.json.JSONObject row:rows){
  if(statusFilter!=null&&statusFilter.getSelectedItemPosition()>0&&!LibraryStore.status(row).equals(statusFilter.getSelectedItem()))continue;
  if(favoritesOnly!=null&&favoritesOnly.isChecked()&&!row.optBoolean("favorite"))continue;
