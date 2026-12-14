@@ -27,3 +27,13 @@ Search, rename, correct last chapter, delete, view visited chapters and open las
 ### Database migration staging
 
 A SQLite storage prototype stores each series separately, preserving its complete JSON payload. Snapshot import is transactional and the original preferences are not modified. It is deliberately not connected to live tracking yet. Before activation, verify round-trip equivalence, rollback, interrupted migration, and upgrades on Android; then route all reads and writes through a single repository. Do not delete the legacy library until migration is verified. Chapter history normalization is a later step.
+
+## Local scan performance checks (debug APK)
+
+The debug service emits aggregate scan counts and elapsed milliseconds to logcat when destroyed. It never logs URLs, titles or chapter numbers. Release builds do not emit these diagnostics.
+
+1. Connect a test phone with USB debugging and run `adb logcat -c`.
+2. Enable InkTrail accessibility and use Brave on an approved site for a fixed 15-minute session; repeat with the same navigation sequence for each APK under comparison.
+3. Disable the InkTrail accessibility service, then run `adb logcat -d -s InkTrailScan:D '*:S'`.
+4. Compare scan counts, changed detections, total scan milliseconds and maximum scan duration. Repeat outside Brave and verify no ongoing scans.
+5. For a separate battery comparison, record Android battery usage or `adb shell dumpsys batterystats com.inktrail.probe` before and after equivalent longer sessions. Keep brightness, network and workload consistent. Scan duration is not a direct measure of battery drain; no savings are claimed without device measurements.
