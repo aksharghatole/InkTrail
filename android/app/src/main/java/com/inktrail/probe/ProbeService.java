@@ -11,9 +11,12 @@ public class ProbeService extends AccessibilityService {
  private long lastScan=-1000;
  private String lastHost="",lastPath="";
  private boolean scanPending=false;
+ private final java.util.concurrent.ExecutorService writer=java.util.concurrent.Executors.newSingleThreadExecutor();
+ private long detectionGeneration=0;
+ private boolean destroyed=false,writePending=false;
  private final Runnable scan=()->{scanPending=false;lastScan=android.os.SystemClock.elapsedRealtime();inspect();};
  @Override public void onInterrupt(){handler.removeCallbacks(scan);scanPending=false;}
- @Override public void onDestroy(){handler.removeCallbacks(scan);super.onDestroy();}
+ @Override public void onDestroy(){destroyed=true;handler.removeCallbacks(scan);writer.shutdown();super.onDestroy();}
  @Override public void onAccessibilityEvent(AccessibilityEvent event){
  if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)return;
  if(event.getPackageName()==null||!BRAVE.contentEquals(event.getPackageName()))return;
@@ -32,11 +35,17 @@ public class ProbeService extends AccessibilityService {
  String host=u.getHost();if(host==null||u.getUserInfo()!=null)continue;
  host=host.toLowerCase(java.util.Locale.ROOT);if(!hosts.contains(host))continue;
  String path=u.getPath();if(path==null)continue;
- if(host.equals(lastHost)&&path.equals(lastPath)&&!p.getString("result","").isEmpty())continue;
- lastHost=host;lastPath=path;ChapterRoute route=ChapterRoute.parse(path);
+ if(host.equals(lastHost)&&path.equals(lastPath)&&(!p.getString("result","").isEmpty()||writePending))continue;
+ lastHost=host;lastPath=path;final String detectedHost=host;final long generation=++detectionGeneration;writePending=true;ChapterRoute route=ChapterRoute.parse(path);
  String result=route!=null?"Detected chapter: "+route.chapter+"\nWebsite: "+host:"Approved website detected; chapter pattern not recognized.";
- if(route!=null){try{LibraryStorage.initialize(this,p);LibraryStore.record(p,host,path,route.marker,route.chapter);}catch(RuntimeException e){lastHost="";lastPath="";p.edit().putString("result","Library unavailable; chapter not saved.").apply();return;}}
- if(!result.equals(p.getString("result","")))p.edit().putString("result",result).apply();
+ writer.execute(()->{
+ if(!ApprovedHosts.get(p).contains(detectedHost)){handler.post(()->{if(!destroyed&&generation==detectionGeneration){lastHost="";lastPath="";writePending=false;}});return;}
+ String outcome=result;boolean failed=false;
+ try{if(route!=null){LibraryStorage.initialize(this,p);LibraryStore.record(p,detectedHost,path,route.marker,route.chapter);}}
+ catch(RuntimeException e){outcome="Library unavailable; chapter not saved.";failed=true;}
+ final String message=outcome;final boolean retry=failed;
+ handler.post(()->{if(destroyed||generation!=detectionGeneration)return;writePending=false;if(retry){lastHost="";lastPath="";}if(ApprovedHosts.get(p).contains(detectedHost)&&!message.equals(p.getString("result","")))p.edit().putString("result",message).apply();});
+ });
  }finally{n.recycle();}
  }
  }finally{root.recycle();}
