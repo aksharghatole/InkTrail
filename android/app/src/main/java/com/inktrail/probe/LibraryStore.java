@@ -55,6 +55,9 @@ public final class LibraryStore {
  static synchronized boolean setTags(SharedPreferences p,String key,String raw){
  try{LibraryStorage storage=new LibraryStorage(p);JSONObject row=storage.get(key);if(row==null)return false;JSONArray next=cleanTags(raw);JSONArray prior=row.optJSONArray("tags");if(next.toString().equals(prior==null?"[]":prior.toString()))return true;row.put("tags",next);storage.put(key,row);return true;}catch(JSONException e){return false;}
  }
+ static synchronized boolean setAliases(SharedPreferences p,String key,String raw){
+ try{LibraryStorage storage=new LibraryStorage(p);JSONObject row=storage.get(key);if(row==null)return false;JSONArray next=MangaAliases.clean(raw);if(next.toString().equals(MangaAliases.clean(MangaAliases.text(row)).toString()))return true;row.put("aliases",next);storage.put(key,row);return true;}catch(JSONException e){return false;}
+ }
  static List<JSONObject> rows(SharedPreferences p){
   List<JSONObject> rows=new ArrayList<>();
   try{JSONObject all=new LibraryStorage(p).snapshot();Iterator<String> keys=all.keys();while(keys.hasNext()){String key=keys.next();JSONObject row=all.optJSONObject(key);if(row!=null){row.put("key",key);rows.add(row);}}}catch(JSONException ignored){}
