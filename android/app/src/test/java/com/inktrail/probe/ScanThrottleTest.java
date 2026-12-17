@@ -3,4 +3,5 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 public class ScanThrottleTest {
  @Test public void backsOffAndResets(){ScanThrottle t=new ScanThrottle();assertEquals(1000,t.delay(0,0,false));for(int i=0;i<10;i++)t.observed(false);assertEquals(8000,t.delay(0,0,false));assertEquals(250,t.delay(0,0,true));assertEquals(0,t.delay(8000,0,false));t.observed(true);assertEquals(1000,t.delay(0,0,false));}
+ @Test public void newWindowResetsBackoff(){ScanThrottle t=new ScanThrottle();for(int i=0;i<10;i++)t.observed(false);t.reset();assertEquals(1000,t.delay(0,0,false));t.observed(false);assertEquals(2000,t.delay(0,0,false));}
 }
