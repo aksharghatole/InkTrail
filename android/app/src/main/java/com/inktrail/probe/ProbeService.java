@@ -19,7 +19,7 @@ public class ProbeService extends AccessibilityService {
  private boolean writePending=false;
  private final Runnable scan=()->{scanPending=false;lastScan=android.os.SystemClock.elapsedRealtime();long before=detectionGeneration;inspect();boolean changed=before!=detectionGeneration;throttle.observed(changed);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)metrics.record(android.os.SystemClock.elapsedRealtime()-lastScan,changed);};
  private void invalidateDetection(){if(writePending||!lastHost.isEmpty()||!lastPath.isEmpty())detectionGeneration++;writePending=false;lastHost="";lastPath="";}
- @Override public void onInterrupt(){handler.removeCallbacks(scan);scanPending=false;throttle.reset();invalidateDetection();}
+ @Override public void onInterrupt(){handler.removeCallbacks(scan);scanPending=false;lastScan=-8000;throttle.reset();invalidateDetection();}
  @Override public void onDestroy(){destroyed=true;handler.removeCallbacks(scan);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)android.util.Log.d("InkTrailScan",metrics.summary());writer.shutdown();super.onDestroy();}
  @Override public void onAccessibilityEvent(AccessibilityEvent event){
  if(destroyed)return;
@@ -29,7 +29,7 @@ public class ProbeService extends AccessibilityService {
  if(event.getPackageName()==null||!BRAVE.contentEquals(event.getPackageName()))return;
  if(ApprovedHosts.get(getSharedPreferences("probe",0)).isEmpty()){onInterrupt();return;}
  boolean windowChanged=event.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
- if(windowChanged)throttle.reset();
+ if(windowChanged){throttle.reset();lastScan=-8000;}
  long delay=throttle.delay(android.os.SystemClock.elapsedRealtime(),lastScan,windowChanged);
  if(windowChanged&&scanPending){handler.removeCallbacks(scan);scanPending=false;}
  if(!scanPending){scanPending=true;handler.postDelayed(scan,delay);}
