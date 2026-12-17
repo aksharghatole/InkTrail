@@ -18,14 +18,14 @@ public class ProbeService extends AccessibilityService {
  private volatile boolean destroyed=false;
  private boolean writePending=false;
  private final Runnable scan=()->{scanPending=false;lastScan=android.os.SystemClock.elapsedRealtime();long before=detectionGeneration;inspect();boolean changed=before!=detectionGeneration;throttle.observed(changed);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)metrics.record(android.os.SystemClock.elapsedRealtime()-lastScan,changed);};
- private void invalidateDetection(){detectionGeneration++;writePending=false;lastHost="";lastPath="";}
+ private void invalidateDetection(){if(writePending||!lastHost.isEmpty()||!lastPath.isEmpty())detectionGeneration++;writePending=false;lastHost="";lastPath="";}
  @Override public void onInterrupt(){handler.removeCallbacks(scan);scanPending=false;invalidateDetection();}
  @Override public void onDestroy(){destroyed=true;handler.removeCallbacks(scan);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)android.util.Log.d("InkTrailScan",metrics.summary());writer.shutdown();super.onDestroy();}
  @Override public void onAccessibilityEvent(AccessibilityEvent event){
  if(destroyed)return;
  if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)return;
  if(event.getPackageName()==null||!BRAVE.contentEquals(event.getPackageName()))return;
- if(ApprovedHosts.get(getSharedPreferences("probe",0)).isEmpty())return;
+ if(ApprovedHosts.get(getSharedPreferences("probe",0)).isEmpty()){onInterrupt();return;}
  boolean windowChanged=event.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
  long delay=throttle.delay(android.os.SystemClock.elapsedRealtime(),lastScan,windowChanged);
  if(windowChanged&&scanPending){handler.removeCallbacks(scan);scanPending=false;}
