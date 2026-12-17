@@ -24,6 +24,8 @@ public class ProbeService extends AccessibilityService {
  @Override public void onAccessibilityEvent(AccessibilityEvent event){
  if(destroyed)return;
  if(event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED&&event.getEventType()!=AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)return;
+ // Leaving Brave invalidates pending detections before a delayed scan can run.
+ if(ProbeEventScope.leftBrave(event.getPackageName(),event.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)){onInterrupt();return;}
  if(event.getPackageName()==null||!BRAVE.contentEquals(event.getPackageName()))return;
  if(ApprovedHosts.get(getSharedPreferences("probe",0)).isEmpty()){onInterrupt();return;}
  boolean windowChanged=event.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
