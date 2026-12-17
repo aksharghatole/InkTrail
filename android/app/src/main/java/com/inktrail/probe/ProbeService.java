@@ -18,7 +18,8 @@ public class ProbeService extends AccessibilityService {
  private volatile boolean destroyed=false;
  private boolean writePending=false;
  private final Runnable scan=()->{scanPending=false;lastScan=android.os.SystemClock.elapsedRealtime();long before=detectionGeneration;inspect();boolean changed=before!=detectionGeneration;throttle.observed(changed);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)metrics.record(android.os.SystemClock.elapsedRealtime()-lastScan,changed);};
- @Override public void onInterrupt(){handler.removeCallbacks(scan);scanPending=false;detectionGeneration++;writePending=false;lastHost="";lastPath="";}
+ private void invalidateDetection(){detectionGeneration++;writePending=false;lastHost="";lastPath="";}
+ @Override public void onInterrupt(){handler.removeCallbacks(scan);scanPending=false;invalidateDetection();}
  @Override public void onDestroy(){destroyed=true;handler.removeCallbacks(scan);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)android.util.Log.d("InkTrailScan",metrics.summary());writer.shutdown();super.onDestroy();}
  @Override public void onAccessibilityEvent(AccessibilityEvent event){
  if(destroyed)return;
@@ -31,9 +32,10 @@ public class ProbeService extends AccessibilityService {
  if(!scanPending){scanPending=true;handler.postDelayed(scan,delay);}
  }
  private void inspect(){
- SharedPreferences p=getSharedPreferences("probe",0);java.util.Set<String> hosts=ApprovedHosts.get(p);if(hosts.isEmpty())return;
- AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null)return;
- try{if(root.getPackageName()==null||!BRAVE.contentEquals(root.getPackageName()))return;
+ SharedPreferences p=getSharedPreferences("probe",0);java.util.Set<String> hosts=ApprovedHosts.get(p);if(hosts.isEmpty()){invalidateDetection();return;}
+ AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null){invalidateDetection();return;}
+ boolean validAddress=false;
+ try{if(root.getPackageName()==null||!BRAVE.contentEquals(root.getPackageName())){invalidateDetection();return;}
  for(AccessibilityNodeInfo n:root.findAccessibilityNodeInfosByViewId(BRAVE+":id/url_bar")){
  try{CharSequence t=n.getText();if(t==null||n.isFocused())continue;String raw=t.toString().trim();
  Uri u=Uri.parse(raw.contains("://")?raw:"https://"+raw);
@@ -41,6 +43,7 @@ public class ProbeService extends AccessibilityService {
  String host=u.getHost();if(host==null||u.getUserInfo()!=null)continue;
  host=host.toLowerCase(java.util.Locale.ROOT);if(!hosts.contains(host))continue;
  String path=u.getPath();if(path==null)continue;
+ validAddress=true;
  if(host.equals(lastHost)&&path.equals(lastPath)&&(!p.getString("result","").isEmpty()||writePending))continue;
  lastHost=host;lastPath=path;final String detectedHost=host;final long generation=++detectionGeneration;writePending=true;ChapterRoute route=ChapterRoute.parse(path);
  String result=route!=null?"Detected chapter: "+route.chapter+"\nWebsite: "+host:"Approved website detected; chapter pattern not recognized.";
@@ -55,6 +58,7 @@ public class ProbeService extends AccessibilityService {
  });
  }finally{n.recycle();}
  }
+ if(!validAddress)invalidateDetection();
  }finally{root.recycle();}
  }
 }
