@@ -37,17 +37,21 @@ public class ProbeService extends AccessibilityService {
  private void inspect(){
  SharedPreferences p=getSharedPreferences("probe",0);java.util.Set<String> hosts=ApprovedHosts.get(p);if(hosts.isEmpty()){invalidateDetection();return;}
  AccessibilityNodeInfo root=getRootInActiveWindow();if(root==null){invalidateDetection();return;}
- boolean validAddress=false;
+ ProbeEventScope.AddressSelection selection=new ProbeEventScope.AddressSelection();
  try{if(root.getPackageName()==null||!BRAVE.contentEquals(root.getPackageName())){invalidateDetection();return;}
  for(AccessibilityNodeInfo n:root.findAccessibilityNodeInfosByViewId(BRAVE+":id/url_bar")){
- try{CharSequence t=n.getText();if(t==null||n.isFocused())continue;String raw=t.toString().trim();
+ try{CharSequence t=n.getText();if(n.isFocused()){selection.block();continue;}if(t==null)continue;String raw=t.toString().trim();
  Uri u=Uri.parse(raw.contains("://")?raw:"https://"+raw);
  if(!"https".equals(u.getScheme())&&!"http".equals(u.getScheme()))continue;
  String host=u.getHost();if(host==null||u.getUserInfo()!=null)continue;
- host=host.toLowerCase(java.util.Locale.ROOT);if(!hosts.contains(host))continue;
+ host=host.toLowerCase(java.util.Locale.ROOT);
  String path=u.getPath();if(path==null)continue;
- validAddress=true;
- if(host.equals(lastHost)&&path.equals(lastPath)&&(!p.getString("result","").isEmpty()||writePending))continue;
+ selection.add(host,path);
+ }finally{n.recycle();}
+ }
+ if(!selection.usable()||!hosts.contains(selection.host)){invalidateDetection();return;}
+ String host=selection.host,path=selection.path;
+ if(host.equals(lastHost)&&path.equals(lastPath)&&(!p.getString("result","").isEmpty()||writePending))return;
  lastHost=host;lastPath=path;final String detectedHost=host;final long generation=++detectionGeneration;writePending=true;ChapterRoute route=ChapterRoute.parse(path);
  String result=route!=null?"Detected chapter: "+route.chapter+"\nWebsite: "+host:"Approved website detected; chapter pattern not recognized.";
  writer.execute(()->{
@@ -59,9 +63,6 @@ public class ProbeService extends AccessibilityService {
  final String message=outcome;final boolean retry=failed;
  handler.post(()->{if(destroyed||generation!=detectionGeneration)return;writePending=false;if(retry){lastHost="";lastPath="";}if(ApprovedHosts.get(p).contains(detectedHost)&&!message.equals(p.getString("result","")))p.edit().putString("result",message).apply();});
  });
- }finally{n.recycle();}
- }
- if(!validAddress)invalidateDetection();
  }finally{root.recycle();}
  }
 }

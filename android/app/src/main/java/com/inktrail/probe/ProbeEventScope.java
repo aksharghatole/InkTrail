@@ -6,4 +6,12 @@ final class ProbeEventScope {
  static boolean leftBrave(CharSequence packageName, boolean windowChanged){
   return windowChanged && (packageName==null || !BRAVE.contentEquals(packageName));
  }
+ /** Multiple browser address nodes may be stale; never choose between conflicting addresses. */
+ static final class AddressSelection {
+  String host,path;
+  private boolean blocked;
+  void block(){blocked=true;}
+  void add(String nextHost,String nextPath){if(host==null){host=nextHost;path=nextPath;}else if(!host.equals(nextHost)||!path.equals(nextPath))blocked=true;}
+  boolean usable(){return !blocked&&host!=null;}
+ }
 }
