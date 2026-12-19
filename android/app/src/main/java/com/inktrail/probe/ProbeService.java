@@ -29,7 +29,7 @@ public class ProbeService extends AccessibilityService {
  if(event.getPackageName()==null||!BRAVE.contentEquals(event.getPackageName()))return;
  if(ApprovedHosts.get(getSharedPreferences("probe",0)).isEmpty()){onInterrupt();return;}
  boolean windowChanged=event.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
- if(windowChanged){throttle.reset();lastScan=-8000;}
+ if(windowChanged){throttle.reset();invalidateDetection();}
  long delay=throttle.delay(android.os.SystemClock.elapsedRealtime(),lastScan,windowChanged);
  if(windowChanged&&scanPending){handler.removeCallbacks(scan);scanPending=false;}
  if(!scanPending){scanPending=true;handler.postDelayed(scan,delay);}
