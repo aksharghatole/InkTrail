@@ -14,11 +14,11 @@ public class ProbeService extends AccessibilityService {
  private String lastHost="",lastPath="";
  private boolean scanPending=false;
  private final java.util.concurrent.ExecutorService writer=java.util.concurrent.Executors.newSingleThreadExecutor();
- private volatile long detectionGeneration=0;
+ private final ProbeEventScope.Generation detectionGeneration=new ProbeEventScope.Generation();
  private volatile boolean destroyed=false;
  private boolean writePending=false;
- private final Runnable scan=()->{scanPending=false;lastScan=android.os.SystemClock.elapsedRealtime();long before=detectionGeneration;inspect();boolean changed=before!=detectionGeneration;throttle.observed(changed);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)metrics.record(android.os.SystemClock.elapsedRealtime()-lastScan,changed);};
- private void invalidateDetection(){if(writePending||!lastHost.isEmpty()||!lastPath.isEmpty())detectionGeneration++;writePending=false;lastHost="";lastPath="";}
+ private final Runnable scan=()->{scanPending=false;lastScan=android.os.SystemClock.elapsedRealtime();long before=detectionGeneration.current();inspect();boolean changed=before!=detectionGeneration.current();throttle.observed(changed);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)metrics.record(android.os.SystemClock.elapsedRealtime()-lastScan,changed);};
+ private void invalidateDetection(){if(writePending||!lastHost.isEmpty()||!lastPath.isEmpty())detectionGeneration.invalidate();writePending=false;lastHost="";lastPath="";}
  @Override public void onInterrupt(){handler.removeCallbacks(scan);scanPending=false;lastScan=-8000;throttle.reset();invalidateDetection();}
  @Override public void onDestroy(){destroyed=true;handler.removeCallbacks(scan);if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)android.util.Log.d("InkTrailScan",metrics.summary());writer.shutdown();super.onDestroy();}
  @Override public void onAccessibilityEvent(AccessibilityEvent event){
@@ -52,16 +52,16 @@ public class ProbeService extends AccessibilityService {
  if(!selection.usable()||!hosts.contains(selection.host)){invalidateDetection();return;}
  String host=selection.host,path=selection.path;
  if(host.equals(lastHost)&&path.equals(lastPath)&&(!p.getString("result","").isEmpty()||writePending))return;
- lastHost=host;lastPath=path;final String detectedHost=host;final long generation=++detectionGeneration;writePending=true;ChapterRoute route=ChapterRoute.parse(path);
+ lastHost=host;lastPath=path;final String detectedHost=host;final long generation=detectionGeneration.next();writePending=true;ChapterRoute route=ChapterRoute.parse(path);
  String result=route!=null?"Detected chapter: "+route.chapter+"\nWebsite: "+host:"Approved website detected; chapter pattern not recognized.";
  writer.execute(()->{
- if(destroyed||generation!=detectionGeneration)return;
- if(!ApprovedHosts.get(p).contains(detectedHost)){handler.post(()->{if(!destroyed&&generation==detectionGeneration){lastHost="";lastPath="";writePending=false;}});return;}
+ if(destroyed||!detectionGeneration.isCurrent(generation))return;
+ if(!ApprovedHosts.get(p).contains(detectedHost)){handler.post(()->{if(!destroyed&&detectionGeneration.isCurrent(generation)){lastHost="";lastPath="";writePending=false;}});return;}
  String outcome=result;boolean failed=false;
- try{if(route!=null){LibraryStorage.initialize(this,p);if(destroyed||generation!=detectionGeneration||!ApprovedHosts.get(p).contains(detectedHost)){handler.post(()->{if(!destroyed&&generation==detectionGeneration){lastHost="";lastPath="";writePending=false;}});return;}LibraryStore.record(p,detectedHost,path,route.marker,route.chapter);}}
+ try{if(route!=null){LibraryStorage.initialize(this,p);if(destroyed||!detectionGeneration.isCurrent(generation)||!ApprovedHosts.get(p).contains(detectedHost)){handler.post(()->{if(!destroyed&&detectionGeneration.isCurrent(generation)){lastHost="";lastPath="";writePending=false;}});return;}LibraryStore.record(p,detectedHost,path,route.marker,route.chapter);}}
  catch(RuntimeException e){outcome="Library unavailable; chapter not saved.";failed=true;}
  final String message=outcome;final boolean retry=failed;
- handler.post(()->{if(destroyed||generation!=detectionGeneration)return;writePending=false;if(retry){lastHost="";lastPath="";}if(ApprovedHosts.get(p).contains(detectedHost)&&!message.equals(p.getString("result","")))p.edit().putString("result",message).apply();});
+ handler.post(()->{if(destroyed||!detectionGeneration.isCurrent(generation))return;writePending=false;if(retry){lastHost="";lastPath="";}if(ApprovedHosts.get(p).contains(detectedHost)&&!message.equals(p.getString("result","")))p.edit().putString("result",message).apply();});
  });
  }finally{root.recycle();}
  }
