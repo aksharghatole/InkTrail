@@ -26,4 +26,32 @@ public class ProbeEventScopeTest {
   ProbeEventScope.AddressSelection differentHost=new ProbeEventScope.AddressSelection();
   differentHost.add("reader.example","/chapter/1");differentHost.add("unapproved.example","/chapter/1");assertFalse(differentHost.usable());
  }
+ @Test public void rapidChapterTransitionsOnlyAcceptNewestWrite(){
+  ProbeEventScope.Generation generation=new ProbeEventScope.Generation();
+  long chapter10=generation.next();
+  long chapter11=generation.next();
+  assertFalse(generation.isCurrent(chapter10));
+  assertTrue(generation.isCurrent(chapter11));
+  long chapter12=generation.next();
+  assertFalse(generation.isCurrent(chapter11));
+  assertTrue(generation.isCurrent(chapter12));
+ }
+ @Test public void leavingAndReenteringBrowserInvalidatesOldWrites(){
+  ProbeEventScope.Generation generation=new ProbeEventScope.Generation();
+  long beforeBackground=generation.next();
+  generation.invalidate();
+  assertFalse(generation.isCurrent(beforeBackground));
+  long afterForeground=generation.next();
+  assertTrue(generation.isCurrent(afterForeground));
+  assertFalse(generation.isCurrent(beforeBackground));
+ }
+ @Test public void duplicateAddressNotificationsKeepSameSelection(){
+  ProbeEventScope.AddressSelection selection=new ProbeEventScope.AddressSelection();
+  selection.add("reader.example","/chapter/10");
+  selection.add("reader.example","/chapter/10");
+  selection.add("reader.example","/chapter/10");
+  assertTrue(selection.usable());
+  assertEquals("reader.example",selection.host);
+  assertEquals("/chapter/10",selection.path);
+ }
 }
