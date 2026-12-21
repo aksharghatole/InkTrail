@@ -6,6 +6,14 @@ final class ProbeEventScope {
  static boolean leftBrave(CharSequence packageName, boolean windowChanged){
   return windowChanged && (packageName==null || !BRAVE.contentEquals(packageName));
  }
+ /** Tokens let queued scans and background writes reject results after a newer browser event. */
+ static final class Generation {
+  private volatile long value;
+  long current(){return value;}
+  long next(){return ++value;}
+  void invalidate(){value++;}
+  boolean isCurrent(long token){return token==value;}
+ }
  /** Multiple browser address nodes may be stale; never choose between conflicting addresses. */
  static final class AddressSelection {
   String host,path;
