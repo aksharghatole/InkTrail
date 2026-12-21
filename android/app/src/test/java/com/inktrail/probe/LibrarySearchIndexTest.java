@@ -15,7 +15,7 @@ public class LibrarySearchIndexTest {
  }
 
  @Test public void alternativeTitlesAreSearchableAfterBackupRestore() throws Exception {
-  JSONObject row=new JSONObject().put("title","Moon Story").put("host","reader.example").put("aliases",MangaAliases.clean("月の物語\nLunar Tale"));
+  JSONObject row=new JSONObject().put("title","Moon Story").put("host","reader.example").put("path","/moon").put("last","1").put("history",new org.json.JSONArray().put("1")).put("aliases",MangaAliases.clean("月の物語\nLunar Tale"));
   JSONObject archive=new JSONObject().put("format","inktrail-android").put("version",1).put("library",new JSONObject().put("reader.example/moon",row));
   JSONObject restored=LocalBackup.validate(archive.toString()).getJSONObject("reader.example/moon");
   LibrarySearchIndex index=new LibrarySearchIndex(Arrays.asList(restored));
