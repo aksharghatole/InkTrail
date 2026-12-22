@@ -25,4 +25,13 @@ public class MangaAliasesTest {
  archive.put("library",restored);
  assertEquals(MangaAliases.text(first),MangaAliases.text(LocalBackup.validate(archive.toString()).getJSONObject("a.org/moon")));
  }
+
+ @Test public void collidingAliasesRemainSuggestionsAndNeverLinkSourcesAutomatically()throws Exception{
+ JSONObject source=new JSONObject().put("title","Original").put("host","source.org").put("aliases",MangaAliases.clean("Shared Unicode タイトル"));
+ JSONObject first=new JSONObject().put("title","First translation").put("host","one.org").put("aliases",MangaAliases.clean("Shared Unicode タイトル"));
+ JSONObject second=new JSONObject().put("title","Second translation").put("host","two.org").put("aliases",MangaAliases.clean("Shared Unicode タイトル"));
+ java.util.List<JSONObject> candidates=CrossSiteCandidates.find(source,Arrays.asList(source,first,second));
+ assertEquals(Arrays.asList(first,second),candidates);
+ assertFalse(source.has("groupId"));assertFalse(first.has("groupId"));assertFalse(second.has("groupId"));
+ }
 }
