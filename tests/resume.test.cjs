@@ -4,6 +4,7 @@ test("resume uses pixels for similar layouts",()=>assert.equal(resumeOffset(r.po
 test("resume scales across changed layouts",()=>assert.equal(resumeOffset(r.position,2000),1600));
 test("invalid position rejected",()=>assert.equal(cleanPosition({top:999,range:10}),undefined));
 test("focused session timing excludes background and long gaps",()=>{assert.equal(sessionDelta(0,2000,true),2);assert.equal(sessionDelta(0,8000,true),0);assert.equal(sessionDelta(0,2000,false),0)});
+test("session timing accepts the six-second boundary but rejects longer or reversed clocks",()=>{assert.equal(sessionDelta(0,6000,true),6);assert.equal(sessionDelta(0,6001,true),0);assert.equal(sessionDelta(2000,1000,true),0);assert.equal(sessionDelta(Number.NaN,3000,true),0)});
 test("latest position independent from furthest progress",()=>{const s=mergeEntry(mergeEntry(null,r,1),{...r,progress:20,position:{top:200,range:1000},seconds:5},2);assert.equal(s.chapters["1"].progress,80);assert.equal(s.chapters["1"].position.top,200);assert.equal(s.chapters["1"].readingSeconds,15)});
 test("backup preserves resume and time",()=>{const key=keyFor(r),s=mergeEntry(null,r,1);const c=validateBackup({version:1,library:{[key]:s}})[key].chapters["1"];assert.deepEqual(c.position,r.position);assert.equal(c.readingSeconds,10)});
 test("backup merge does not double count active time",()=>{const key=keyFor(r),s=mergeEntry(null,r,1);assert.equal(combineLibraries({[key]:s},{[key]:s})[key].chapters["1"].readingSeconds,10)});
