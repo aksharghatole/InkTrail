@@ -1,7 +1,7 @@
 (()=>{
  if(globalThis.__inkTrailRunning)return;
  globalThis.__inkTrailRunning=true;
- let lookupUrl="",assignment=null,rule=null,lookupAt=0;
+ let lookupUrl="",assignment=null,rule=null,detectedUrl="",detectedReading=null;
  let key="",lastTime=performance.now(),active=false,visibleSeconds=0,pending=0,lastSaved="",busy=false,offer=null,offerUntil=0,interacted=false,scrollEvidence=false,lastActivity=performance.now();
  let preserveResume=false,target=null,lastTop=0,inputUntil=0,targetChanged=false,waitingForMovement=false,endReachedAt=null,lastRange=0;
  const removeOffer=()=>{offer?.remove();offer=null;offerUntil=0};
@@ -81,14 +81,15 @@
    // Require new trusted downward movement after any timing interruption.
    if(!eligible||delta===0){endReachedAt=null;inputUntil=0;}
    if(!eligible)return;
-   if(lookupUrl!==location.href||now-lookupAt>=15000){
+   if(lookupUrl!==location.href){
     const requested=location.href;
     const result=await chrome.runtime.sendMessage({type:"manualLookup"});
     if(location.href!==requested)return;
-    lookupUrl=requested;lookupAt=now;assignment=result?.ok?result.assignment:null;rule=result?.ok?result.rule:null;
+    lookupUrl=requested;assignment=result?.ok?result.assignment:null;rule=result?.ok?result.rule:null;detectedUrl=requested;detectedReading=null;
     if(!result?.ok){key="";removeOffer();return;}
    }
-   const r=assignment||current();
+   if(detectedUrl!==location.href){detectedUrl=location.href;detectedReading=current();}
+   const r=assignment||detectedReading;
    if(!r){key="";visibleSeconds=0;pending=0;removeOffer();return;}
    const next=chapterRoute(r.url)+"|"+r.title+"|"+r.chapter;
    const labels=[...document.querySelectorAll("[aria-label*=page i],.page-counter,.page-number,.reader-pagination,[data-page-counter]")].slice(0,20).flatMap(e=>[e.getAttribute("aria-label"),e.textContent?.slice(0,100)]).filter(Boolean);
