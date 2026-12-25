@@ -85,10 +85,10 @@
     const requested=location.href;
     const result=await chrome.runtime.sendMessage({type:"manualLookup"});
     if(location.href!==requested)return;
-    lookupUrl=requested;assignment=result?.ok?result.assignment:null;rule=result?.ok?result.rule:null;detectedUrl=requested;detectedReading=null;
+    lookupUrl=requested;assignment=result?.ok?result.assignment:null;rule=result?.ok?result.rule:null;detectedUrl=result?.ok&&!assignment?"":requested;detectedReading=null;
     if(!result?.ok){key="";removeOffer();return;}
    }
-   if(detectedUrl!==location.href){detectedUrl=location.href;detectedReading=current();}
+   if(detectedUrl!==location.href||(!assignment&&!detectedReading)){detectedUrl=location.href;detectedReading=current();}
    const r=assignment||detectedReading;
    if(!r){key="";visibleSeconds=0;pending=0;removeOffer();return;}
    const next=chapterRoute(r.url)+"|"+r.title+"|"+r.chapter;
