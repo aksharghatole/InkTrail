@@ -1,7 +1,7 @@
 (()=>{
  if(globalThis.__inkTrailRunning)return;
  globalThis.__inkTrailRunning=true;
- let lookupUrl="",assignment=null,rule=null,detectedUrl="",detectedReading=null;
+ let lookupUrl="",assignment=null,rule=null,detectedUrl="",detectedReading=null,trackingAllowed=false;
  let key="",lastTime=performance.now(),active=false,visibleSeconds=0,pending=0,lastSaved="",busy=false,offer=null,offerUntil=0,interacted=false,scrollEvidence=false,lastActivity=performance.now();
  let preserveResume=false,target=null,lastTop=0,inputUntil=0,targetChanged=false,waitingForMovement=false,endReachedAt=null,lastRange=0;
  const removeOffer=()=>{offer?.remove();offer=null;offerUntil=0};
@@ -85,10 +85,10 @@
     const requested=location.href;
     const result=await chrome.runtime.sendMessage({type:"manualLookup"});
     if(location.href!==requested)return;
-    lookupUrl=requested;assignment=result?.ok?result.assignment:null;rule=result?.ok?result.rule:null;detectedUrl=result?.ok&&!assignment?"":requested;detectedReading=null;
-    if(!result?.ok){key="";removeOffer();return;}
+    lookupUrl=requested;trackingAllowed=result?.ok===true;assignment=trackingAllowed?result.assignment:null;rule=trackingAllowed?result.rule:null;detectedUrl=trackingAllowed&&!assignment?"":requested;detectedReading=null;
+    if(!trackingAllowed){key="";removeOffer();return;}
    }
-   if(detectedUrl!==location.href||(!assignment&&!detectedReading)){detectedUrl=location.href;detectedReading=current();}
+   if(!trackingAllowed){key="";removeOffer();return;}\n   if(detectedUrl!==location.href||(!assignment&&!detectedReading)){detectedUrl=location.href;detectedReading=current();}
    const r=assignment||detectedReading;
    if(!r){key="";visibleSeconds=0;pending=0;removeOffer();return;}
    const next=chapterRoute(r.url)+"|"+r.title+"|"+r.chapter;
