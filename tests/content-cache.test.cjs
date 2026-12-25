@@ -10,7 +10,7 @@ test("recognized chapter metadata is reused until the URL changes",()=>{
  assert.match(source,/const r=assignment\|\|detectedReading/);
 });
 test("unapproved pages are not scanned after manual lookup is denied",()=>{
- const denied=source.indexOf('if(!result?.ok){key="";removeOffer();return;}');
- const cache=source.indexOf('detectedUrl=result?.ok&&!assignment?"":requested;');
- assert.ok(cache>=0&&denied>cache);\n assert.match(source,/trackingAllowed=result\\?\\.ok===true/);\n assert.match(source,/if\\(!trackingAllowed\\)\\{key="";removeOffer\\(\\);return;\\}\\s+if\\(detectedUrl/);
+ assert.ok(source.includes('trackingAllowed=result?.ok===true'));
+ assert.ok(source.includes(`if(!trackingAllowed){key="";removeOffer();return;}
+   if(detectedUrl!==location.href`));
 });
